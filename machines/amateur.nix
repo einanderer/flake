@@ -98,7 +98,7 @@
     hardinfo2
     liquidctl
     qpwgraph
-    #openscad-unstable
+    openscad-unstable
     element-desktop
     legcord
     kdePackages.qtsvg
