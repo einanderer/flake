@@ -27,7 +27,7 @@ changes, no apply, no root); in 4.5.0 `switch -n` is only **build-only**.
   `import main; main.main()`) so `mcp.server` resolves without a venv.
 - **Stable install (GC-proof)**: the NixOS module
   `nixos/modules/default/self-admin-mcp.nix` (option
-  `andher.mcp.selfAdminMcp.enable`, default `true`) puts the package into
+  `anderer.mcp.selfAdminMcp.enable`, default `true`) puts the package into
   `environment.systemPackages`, so the binary lives at
   `/run/current-system/sw/bin/self-admin-mcp` — the same mechanism as
   `nh-admin-gate` (`nixos/modules/default/nh-admin-gate.nix`). Harness
@@ -137,7 +137,7 @@ cannot drive them:
 - Build: `pkgs/by-name/nh-admin-gate.nix`; the bash source is
   `static/self-admin-gate/nh-admin-gate.sh` (plain shell, no nix-string
   escaping — store paths injected via `@BASH@`/`@NIX@`/`@LN@`/`@JQ@`/`@ENV@`).
-- Activation: option `andher.security.nhAdminGate.enable` (default `true`) in
+- Activation: option `anderer.security.nhAdminGate.enable` (default `true`) in
   `nixos/modules/default/nh-admin-gate.nix` installs a single
   `security.sudo-rs.extraRules` entry: user `anderer`, host `ALL`, option
   `NOPASSWD`, command = **exactly the gate's store path** — no other command,

@@ -34,7 +34,7 @@ store path, not by version string.
 - User `anderer` is in `wheel`. There is no passwordless sudo: `sudo -n` fails
   with "A terminal is required to authenticate".
 - The only NOPASSWD rule covers the `nh-admin-gate` store path
-  (`andher.security.nhAdminGate.enable`, `nixos/modules/default/nh-admin-gate.nix`).
+  (`anderer.security.nhAdminGate.enable`, `nixos/modules/default/nh-admin-gate.nix`).
 - Mutating calls pass `--elevation-strategy <gate store path>`. `nh` elevates
   once and re-invokes itself as `nh __privileged <JSON op>`. The gate validates
   the op JSON field by field, then re-execs via `sudo -n` as root. The legacy

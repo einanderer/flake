@@ -5,7 +5,7 @@
   ...
 }:
 {
-  options.andher.mcp.selfAdminMcp.enable = lib.mkOption {
+  options.anderer.mcp.selfAdminMcp.enable = lib.mkOption {
     type = lib.types.bool;
     default = true;
     description = ''
@@ -15,12 +15,12 @@
       stable path
       instead of a volatile /nix/store path, so flake rebuilds can
       never leave the MCP server pointing at a GC'd derivation.
-      (Companion to andher.security.nhAdminGate: that one pins the
+      (Companion to anderer.security.nhAdminGate: that one pins the
       gate, this one pins the MCP server itself.)
     '';
   };
 
-  config = lib.mkIf (config.andher.mcp.selfAdminMcp.enable) {
+  config = lib.mkIf (config.anderer.mcp.selfAdminMcp.enable) {
     environment.systemPackages = [ packages.self-admin-mcp ];
   };
 }

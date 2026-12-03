@@ -5,7 +5,7 @@
   ...
 }:
 {
-  options.andher.security.nhAdminGate = {
+  options.anderer.security.nhAdminGate = {
     enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -21,7 +21,7 @@
     };
   };
 
-  config = lib.mkIf (config.andher.security.nhAdminGate.enable) {
+  config = lib.mkIf (config.anderer.security.nhAdminGate.enable) {
     # The gate must be a systemClosure member so the stable
     # /run/current-system/sw/bin/nh-admin-gate path survives both boots and
     # nix-collect-gc-candidates — a volatile store path would leave the
