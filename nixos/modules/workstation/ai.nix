@@ -42,10 +42,10 @@ in
         Restart = "on-failure";
         RestartSec = "300";
         ExecStart =
-          "${pkgs.llama-cpp-rocm}/bin/llama-server "
+          "${packages.llama-cpp-prism}/bin/llama-server "
           + "--models-dir ${servedDir} "
           + "--models-preset ${servedDir}/presets.ini "
-          + "--models-max 1 --models-memory-margin 1024 "
+          + "--models-max 1 "
           + "--flash-attn on --no-webui "
           + "--host 127.0.0.1 --port 8081";
       };
