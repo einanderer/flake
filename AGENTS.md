@@ -44,7 +44,7 @@
 | `tentacle` | External VPS (Hetzner) | VPN Gateway | **Critical Infrastructure**. Accessible via SSH or Hetzner Web Console. |
 | `trolllollo` | Local Notebook | Multimedia, Gaming, Streaming, Dev | **Critical**. High priority, similar importance to `amateur`. |
 | `bettenlager` | Local Notebook | Multimedia, Streaming Client | Non-critical consumer device. |
-| `server` | QEMU-VM | Ungenutzt | Altlast aus Refactoring, aktuell nicht im Einsatz. Konfiguration (`machines/server.nix`) bleibt erhalten. |
+| `server` | QEMU VM | Unused | Legacy from refactoring, currently not in use. Configuration (`machines/server.nix`) is kept. |
 
 ## 📝 Development Workflow
 - **Linting/Formatting:** `nix fmt` runs treefmt (nixfmt, deadnix, nixf-diagnose). `git-hooks.nix` provides the pre-commit hooks inside `nix develop`; `.pre-commit-config.yaml` is a generated symlink, do not edit it.
