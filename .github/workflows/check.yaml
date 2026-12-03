@@ -15,6 +15,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Install Lix
-        uses: samueldr/lix-gha-installer-action@v2026-06-15
+        uses: samueldr/lix-gha-installer-action@latest
       - name: Run flake checks
         run: nix develop -c nix-fast-build --no-nom --no-download
