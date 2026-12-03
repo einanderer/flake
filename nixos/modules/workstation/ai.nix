@@ -41,6 +41,7 @@ in
         ExecStart =
           "${pkgs.llama-cpp-rocm}/bin/llama-server "
           + "--models-dir ${modelDir} "
+          + "--models-preset ${modelDir}/presets.ini "
           + "--models-max 1 --models-memory-margin 1024 "
           + "--flash-attn on --no-webui "
           + "--host 127.0.0.1 --port 8081";
