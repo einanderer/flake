@@ -59,6 +59,7 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | Package | Purpose |
 | :--- | :--- |
 | `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
+| `llama-idle-proxy` | Reverse proxy in front of llama-server: starts the backend on first request, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8080, forwards to 127.0.0.1:8081. Configured in `nixos/modules/workstation/ai.nix`. |
 
 ## 🤖 AI Stack
 
