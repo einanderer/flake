@@ -45,7 +45,7 @@ One `ask` call, two questions (both required):
 | rollback | `os_generations` → pick target (below) → `os_rollback(generation: N, confirm: true)` → `os_status` |
 
 - **switch** — before the mutation, state the fallback target and get an
-  explicit yes: *"Rollback-Ziel bei Fehlschlag: Generation N (aktuell)"*
+  explicit yes: *"Fallback target on failure: generation N (current)"*
   (N from `os_status`, i.e. the generation a rollback would restore).
 - **rollback** — offer the recent generations from `os_generations` as
   ask options (id + date). `generation: 0` means "previous".
