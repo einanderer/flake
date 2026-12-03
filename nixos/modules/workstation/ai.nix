@@ -10,6 +10,7 @@ let
   inherit (lib) mkIf;
   aiPackages = [
     pkgs.pi-coding-agent
+    pkgs.omp
   ];
 in
 {
