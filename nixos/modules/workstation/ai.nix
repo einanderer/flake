@@ -63,7 +63,6 @@ in
     # Returns 503 while the backend is down or loading.
     systemd.services.llama-idle-proxy = mkIf cfg.ai {
       description = "Idle reverse proxy for llama-cpp (starts/stops backend on demand)";
-      after = [ "network-online.target" ];
       wantedBy = [ "multi-user.target" ];
       path = [ pkgs.systemd ];
       serviceConfig = {
