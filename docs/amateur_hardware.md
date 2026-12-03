@@ -1,4 +1,4 @@
-# Hardware: `amateur` (NixOS 26.11 · x86_64)
+# Hardware: `amateur` (x86_64)
 
 Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 
@@ -66,7 +66,7 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 | nvme2n1 | Micron **P5 Plus** | **1 TB** | `22343ABF9CB3` / eui.`00a075223abf9cb3` | `05:00.0` | p1 vfat, p2 LUKS, p3 ntfs, p4 ntfs |
 
 - All three NVMe are Micron `c0a9` family (T500/P2/P5) — NVMe-TCP / PCIe NVMe (block:nvme:pci)
-- Root FS: LUKS `483d78a4…` → ext4 (crypto root), `init=/nix/store/…/nixos-system-amateur-26.11…` initrd Linux 7.2.8; boot vfat `/boot` (label BAD7-EBB1)
+- Root FS: LUKS `483d78a4…` → ext4 (crypto root); boot vfat `/boot` (label BAD7-EBB1)
 
 ### SATA (AHCI, AMD FCH)
 
@@ -103,8 +103,8 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 
 ## OS / Kernel
 
-- **NixOS 26.11.624** (state 25.05), Linux **7.2.8**
-- Kernel params: `acpi_enforce_resources=lax amd_pstate=active snd_hda_intel power_save=1 amdgu.ppfeaturemask=0xffffffff lsm=landlock,yama,bpf initrd… init=/nix/…/nixos-system-amateur-…`
+- Versions are not pinned here (they change with every update). `stateVersion 25.05` in `machines/amateur.nix`.
+- Kernel params: `acpi_enforce_resources=lax amd_pstate=active snd_hda_intel power_save=1 amdgpu.ppfeaturemask=0xffffffff lsm=landlock,yama,bpf initrd… init=/nix/…/nixos-system-amateur-…`
 - `stateVersion 25.05`; firmware `linux-firmware` + `alsa-firmware`; kernel modules `kvm-amd` `coretemp` `it87`
 
 ## Input / Output Overview
