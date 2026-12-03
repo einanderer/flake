@@ -11,8 +11,8 @@
 - **Naming:** the MCP server/binary/package are `self-admin` /
   `self-admin-mcp` (hyphen); tool calls use Pi's conversion
   `mcp__self_admin__<tool>` (underscore).
-- **Apply to remote host:** `nh os switch .#HOSTNAME --target-host HOSTNAME`
-  (remote hosts are **not** in the local MCP allowlist)
+- **Remote host (human with a TTY only):** `nh os switch .#HOSTNAME --target-host HOSTNAME`
+  — remote hosts are **not** in the MCP allowlist; agents must not run this (same TTY/sudo problem as local switch).
 - **Humans with a TTY only:** `nh os switch .` (sudo prompts for a password)
   — never use this from an agent, it dead-ends on "sudo: A terminal is
   required to authenticate".
