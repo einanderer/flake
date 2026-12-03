@@ -1,12 +1,12 @@
 ---
 name: nixos-wahl
-description: "Guided NixOS operation selection: pick host (amateur/tentacle/trolllollo/bettenlager) and action (status/dryrun/build/switch/rollback) via questionnaire, then run the matching self-admin MCP tool. Use for NixOS operations where the host or action is not fully specified."
+description: "Guided NixOS operation selection: pick host (amateur/tentacle/trolllollo/bettenlager) and action (status/dryrun/build/switch/rollback) via ask, then run the matching self-admin MCP tool. Use for NixOS operations where the host or action is not fully specified."
 ---
 
 # nixos-wahl — guided NixOS operations
 
 For NixOS operations (status, dry-run, build, switch, rollback) on the 4-host flake.
-Asks host + action via `questionnaire`, then runs the matching `self-admin` MCP
+Asks host + action via `ask`, then runs the matching `self-admin` MCP
 tool (prefix `mcp__self_admin__`). See the `flake-nixos` skill for repo layout,
 host inventory and boundaries.
 
@@ -18,7 +18,7 @@ host inventory and boundaries.
 
 ## Step 1 — pick host + action
 
-One `questionnaire`, two questions (both required):
+One `ask` call, two questions (both required):
 
 1. **Host**
    - `amateur` — local desktop, **MCP-managed**
@@ -48,27 +48,16 @@ One `questionnaire`, two questions (both required):
   explicit yes: *"Rollback-Ziel bei Fehlschlag: Generation N (aktuell)"*
   (N from `os_status`, i.e. the generation a rollback would restore).
 - **rollback** — offer the recent generations from `os_generations` as
-  questionnaire options (id + date). `generation: 0` means "previous".
+  ask options (id + date). `generation: 0` means "previous".
 - **After every mutation**: verify via `os_status` (latest == current, boot
   default updated). Never report a mutation as done without that read-back.
 
 ### Other hosts (tentacle, trolllollo, bettenlager)
 
-Not in the MCP allowlist (`NH_ADMIN_LOCAL_HOSTS=amateur`). The agent can only:
-
-- **build** — `nh os build .#<host>` (local build, no ssh, no mutation).
-
-Everything else is **not possible headlessly** — hand the user the exact
-command for their interactive terminal (build machine):
-
-```bash
-# preview (activation), then activate:
-nh os dry-activate .#<host> --target-host <host>
-nh os switch .#<host> --target-host <host>
-```
-
-Remote status: on the host itself, `nh os info` (via ssh; tentacle also
-Hetzner web console).
+Not in the MCP allowlist (`NH_ADMIN_LOCAL_HOSTS=amateur`). The agent does not run
+any `nh` command for these hosts, not even `build`. Tell the user the operation is
+not possible headlessly and that they run it in their own interactive terminal;
+the remote commands are in AGENTS.md (NixOS Management). Do not run them yourself.
 
 ## Hard rules
 
