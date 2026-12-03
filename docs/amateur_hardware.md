@@ -61,19 +61,19 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 
 | Dev | Model | Size | Serial / WWN | Slot | Partitions |
 |---|---|---|---|---|---|
-| nvme0n1 | Crucial **T500** | **2 TB** (1.8 T) | `25064E3A5824` / eui.`00a075254e3a5824` | `01:00.0` | p1 vfat `/boot` (1022 M), p2 LUKS→ext4 **`/`** (105.5 G) |
-| nvme1n1 | Micron **P2** | **1 TB** | `2234E6591589` / eui.`00a075223abf9cb3` | `04:00.0` | p1 ntfs "Games" → `/mnt/NVME1` (309 G) |
-| nvme2n1 | Micron **P5 Plus** | **1 TB** | `22343ABF9CB3` / eui.`00a075223abf9cb3` | `05:00.0` | p1 vfat, p2 LUKS, p3 ntfs, p4 ntfs |
+| nvme0n1 | Crucial **T500** | **2 TB** (1.8 T) | redacted | `01:00.0` | p1 vfat `/boot` (1022 M), p2 LUKS→ext4 **`/`** (105.5 G) |
+| nvme1n1 | Micron **P2** | **1 TB** | redacted | `04:00.0` | p1 ntfs "Games" → `/mnt/NVME1` (309 G) |
+| nvme2n1 | Micron **P5 Plus** | **1 TB** | redacted | `05:00.0` | p1 vfat, p2 LUKS, p3 ntfs, p4 ntfs |
 
 - All three NVMe are Micron `c0a9` family (T500/P2/P5) — NVMe-TCP / PCIe NVMe (block:nvme:pci)
-- Root FS: LUKS `483d78a4…` → ext4 (crypto root); boot vfat `/boot` (label BAD7-EBB1)
+- Root FS: LUKS (UUID redacted) → ext4 (crypto root); boot vfat `/boot` (label redacted)
 
 ### SATA (AHCI, AMD FCH)
 
 | Dev | Model (Micron/C0A9) | Size | Serial | Mount |
 |---|---|---|---|---|
-| sda | CT1000MX500SSD1 | 1 TB | `2230E64E52ED` (WWN `0x500a0751e64e52ed`) | p2 ntfs "more_Games" → `/mnt/SSDA` (284.8 G) |
-| sdb | CT1000MX500SSD1 | 1 TB | `2230E64E54B6` (WWN `0x500a0751e64e54b6`) | p2 ntfs "Daten" → `/mnt/SSDB` (317.8 G) |
+| sda | CT1000MX500SSD1 | 1 TB | redacted | p2 ntfs "more_Games" → `/mnt/SSDA` (284.8 G) |
+| sdb | CT1000MX500SSD1 | 1 TB | redacted | p2 ntfs "Daten" → `/mnt/SSDB` (317.8 G) |
 
 - Both SATA on AMD FCH SATA controller (AHCI), slots `0b:00.0` (ata-1 / ata-2), `rev 51`
 
@@ -96,10 +96,10 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 
 ## Networking / I/O
 
-- **enp8s0** (Intel **I225-V** Ethernet controller, rev 01) — UP, MAC `d8:5e:d3:53:fc:6c`
-- **wlp7s0** (Intel **Wi-Fi 6 AX200**, `8086:2723`, rev 1a) — MAC `44:af:28:36:7d:b0` (DOWN at capture)
+- **enp8s0** (Intel **I225-V** Ethernet controller, rev 01) — UP, MAC redacted
+- **wlp7s0** (Intel **Wi-Fi 6 AX200**, `8086:2723`, rev 1a) — MAC redacted (DOWN at capture)
 - **Bluetooth** radio on same AX200 (USB `8087:0029`, Bus 5)
-- Remote share: `//10.0.0.1/DATA` → `/mnt/DATA`, 699 G total (265 G used / 435 G free, 38 %) — LAN (CIFS/NFS)
+- Remote share: `//<nas>/DATA` → `/mnt/DATA`, 699 G total (265 G used / 435 G free, 38 %) — LAN (CIFS/NFS)
 
 ## OS / Kernel
 
