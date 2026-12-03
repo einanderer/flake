@@ -99,14 +99,13 @@ Under 4.5.0 that means a **single** elevation invocation per mutation
 `os_switch` — it is the true activation preview (4.5.0 `switch -n`
 would only build).
 
-## Remote operation (unused since 2026-11-06 — user-shell deploy)
+## Remote operation
 
 The server code still supports allowlisted remote hosts
 (`--target-host <host>`), but in this deployment
 `NH_ADMIN_REMOTE_HOSTS` is intentionally empty in both harness
-configs (as of 2026-11-06 — decision: simplest robust route, the
-MCP stdio client has no TTY for the prompts, so it can't drive
-them):
+configs: the MCP stdio client has no TTY for the prompts, so it
+cannot drive them:
 
 - When a remote host IS allowlisted, remote mutation rides the gate:
   the server probes `ssh -o BatchMode=yes <host> test -x
@@ -170,8 +169,7 @@ them):
   the validated command byte-exact.
 
 Neither a wrong/compromised argv nor a foreign `nixos-system-*` derivation can
-escalate through it. Verified in S4 (2026-10-30): 5/5 reject tests all exit
-1 **before** the sudo re-exec.
+escalate through it. The 5 reject tests all exit 1 **before** the sudo re-exec.
 
 ## Deliberately NOT exposed
 
