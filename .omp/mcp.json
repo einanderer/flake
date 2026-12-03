@@ -1,0 +1,16 @@
+{
+	"$schema": "https://raw.githubusercontent.com/can1357/oh-my-pi/main/packages/coding-agent/src/config/mcp-schema.json",
+	"mcpServers": {
+		"self-admin": {
+			"type": "stdio",
+			"command": "/run/current-system/sw/bin/self-admin-mcp",
+			"timeout": 2400,
+			"env": {
+				"NH_ADMIN_FLAKE_DIR": "/home/anderer/flake",
+				"NH_ADMIN_LOCAL_HOSTS": "amateur",
+				"NH_ADMIN_REMOTE_HOSTS": "",
+				"NH_ADMIN_GATE": "/run/current-system/sw/bin/nh-admin-gate"
+			}
+		}
+	}
+}
