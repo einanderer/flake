@@ -24,16 +24,10 @@ server (tools: `mcp__self_admin__*`), never `sudo`/TTY:**
 ```
 
 Hosts the local MCP instance may switch: see `NH_ADMIN_LOCAL_HOSTS` in
-`~/.pi/agent/mcp.json` (currently `amateur`). Remote hosts are **not** in the
-MCP allowlist — remote switches run via Bash:
+`.omp/mcp.json` (currently `amateur`). Remote hosts are **not** in the MCP
+allowlist. Agents must not run `nh` against remote hosts; see AGENTS.md.
 
-```bash
-# Remote apply (interactive terminal or NOPASSWD remote, e.g. tentacle)
-nh os switch .#HOSTNAME --target-host HOSTNAME
-# Remote dry-run for agent context without the MCP server
-# (switch -n is build-only in nh 4.5.0):
-nh os dry-activate .#HOSTNAME --target-host HOSTNAME
-```
+Remote hosts are for humans only (see AGENTS.md, Host Inventory and NixOS Management).
 
 **Humans with a TTY** may use `nh os switch .` directly (sudo will prompt for
 a password). Do NOT do this from an agent — it dead-ends on
@@ -73,5 +67,5 @@ a password). Do NOT do this from an agent — it dead-ends on
 
 - MCP `os_switch`/`os_rollback` are **mutating** and gated (confirm + allowlisted host + gate).
 - `os_dryrun` maps to `nh os dry-activate` — the real activation preview (build + planned unit changes, no apply, no root). `nh os switch -n` is build-only in nh 4.5.0.
-- Remote hosts are **not** in the MCP allowlist — remote switches run via Bash `nh os switch .#HOST --target-host HOST`.
+- Remote hosts are **not** in the MCP allowlist. Agents must not run `nh` against remote hosts (see AGENTS.md).
 
