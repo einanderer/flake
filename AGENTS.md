@@ -30,7 +30,8 @@
 - **`nixos/`**: System-wide NixOS modules and profiles (`nixos/modules/`, subtrees: `base/`, `default/`, `hardware/`, `network/`, `profiles/`, `workstation/`).
 - **`home/`**: Home Manager configurations (user environment), incl. `nixvim/` LSP setup.
 - **`pkgs/`**: Custom package definitions (`pkgs/by-name/*` auto-collected into `packages.*`).
-- **`secrets/`**: Encrypted secrets managed by SOPS.
+- **`secrets/`**: Per-host SOPS-encrypted files (`secrets/<host>.yaml`).
+- **`secrets.yaml`** (repo root): shared SOPS-encrypted file, referenced by `nixos/modules/`.
 - **`docs/`**: Documentation (infrastructure overview, hardware specs, AI stack; see `docs/infrastructure_overview.md`).
 - **`static/`**: Non-Nix sources & assets (MCP server code, wallpapers, patches).
 - **`scripts/`**: Local dev helpers — **git-ignored, machine-local only**.
