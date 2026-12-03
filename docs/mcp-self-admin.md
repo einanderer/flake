@@ -24,8 +24,7 @@ changes, no apply, no root); in 4.5.0 `switch -n` is only **build-only**.
 - Build rule: `pkgs/by-name/self-admin-mcp.nix`. The generated
   `bin/self-admin-mcp` wrapper mirrors the python `mcp` package bootstrap
   (shebang+coding lines, then one `addsitedir` line, then the entry point
-  `import main; main.main()`) so `mcp.server` resolves without a venv — same
-  pattern as `ddg-mcp`/`whisper-mcp` (see `docs/ai.md`).
+  `import main; main.main()`) so `mcp.server` resolves without a venv.
 - **Stable install (GC-proof)**: the NixOS module
   `nixos/modules/default/self-admin-mcp.nix` (option
   `andher.mcp.selfAdminMcp.enable`, default `true`) puts the package into

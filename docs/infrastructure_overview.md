@@ -34,7 +34,7 @@ machines/     Host-specific NixOS configurations (one file per host, all built i
 nixos/        Shared NixOS module tree, exposed as nixosModules.all (see below)
 home/         Home Manager config: anderer.nix (entry) + per-topic modules/ + nixvim/ (LSP/editor setup)
 pkgs/         Custom packages; pkgs/by-name/* auto-collected into packages.*
-static/       Non-Nix source trees and assets (ddg-mcp, whisper-mcp, wallpapers, patches, ...)
+static/       Non-Nix source trees and assets (whisper-mcp source, wallpapers, patches, ...)
 scripts/      Local dev helpers (git-ignored; machine-local only)
 secrets/      Per-host SOPS files (secrets.yaml is the shared/global one)
 archived/     Retired modules preserved for reference (server monitoring stack, spotify-unfree)
@@ -64,7 +64,7 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 
 ## 🤖 AI Stack
 
-Local AI stack on the `amateur` workstation: **llama.cpp** (ROCm build of `llama-server`) with tuned server flags, and three custom **MCP (Model Context Protocol)** stdio servers built in `pkgs/by-name/` (`ddg-mcp`: DuckDuckGo search; `whisper-mcp`: whisper.cpp transcription).
+Local AI stack on the `amateur` workstation: **llama.cpp** (ROCm build of `llama-server`) with tuned server flags, and the **MCP (Model Context Protocol)** stdio server `self-admin-mcp`, built in `pkgs/by-name/`. The `ddg-mcp` and `whisper-mcp` packages were removed in `4d9fd6f`.
 
 Configured in `nixos/modules/workstation/ai.nix`, `machines/amateur.nix`. Details, env-var rationale, and the MCP packages: **[ai.md](./ai.md)**.
 
