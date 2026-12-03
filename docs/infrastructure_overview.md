@@ -90,6 +90,6 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
 ## 🏗️ CI & Development Workflow
 
 - **Dev Shell** (`nix develop`): `sops`, `ssh-to-age`, `nix-fast-build`, `nixos-anywhere`, plus treefmt and pre-commit inputs from `flake-root`.
-- **CI** (`.github/workflows/check.yaml`): runs on PRs and pushes to `main` — installs **Lix**, attaches the **cachix** cache, then runs `nix-fast-build` flake checks.
+- **CI** (`.github/workflows/check.yaml`): runs on PRs and pushes to `main` — installs **Lix**, then runs `nix-fast-build` flake checks.
 - **Linting/Formatting:** `treefmt.nix` plus `git-hooks.nix` pre-commit hooks.
 - **Ad-hoc Tools:** For temporary tools not in the dev shell, use `nix shell nixpkgs#<package>` (or `nix run nixpkgs#<package>`) instead of imperative package managers.
