@@ -15,10 +15,10 @@ let
 in
 {
   config = mkIf cfg.enable {
-    # llama.cpp server (llama-server) replaces ollama (2026-11-18): flags ported
+    # llama.cpp server (llama-server) replaces ollama: flags ported
     # 1:1 from the old ollama config. Models live under the service's StateDirectory
     # /var/lib/llama-cpp.
-    # 2026-11-21: IQ2_S -> IQ4_XS (quality) and back the same day: IQ4_XS
+    # IQ2_S -> IQ4_XS (quality) and back the same day: IQ4_XS
     # (14.3 GB) + MTP draft (1.3 GB) does not fit in the RX 6950 XT's 16 GB
     # VRAM, so the KV cache falls back to CPU RAM and decode collapses from
     # ~45 to ~8 tok/s (flash-attn + KV shifting auto-disable). IQ2_S (7.9 GB)
