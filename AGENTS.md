@@ -18,7 +18,8 @@
 ### Secrets Management (SOPS)
 - **Add new machine:**
   1. `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`
-  2. Edit `.sops.yaml` to add the new key.
+  2. Edit `.sops.yaml`: add the new key, and a `path_regex` rule for `secrets/<host>.yaml` if the host has its own secrets file.
+  3. Run `sops updatekeys <file>` for every affected file (e.g. `secrets.yaml`, `secrets/<host>.yaml`). Without this the new host cannot decrypt.
 - **Update SOPS keys:** `sops updatekeys secrets.yaml`
 - **Edit secrets:** `sops edit <file>`
 - **Decrypt secrets:** `sops decrypt <file>`
