@@ -7,7 +7,8 @@ Local AI stack on the `amateur` workstation: a **llama.cpp** `llama-server` (ROC
 Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstation.ai` (enabled only on `amateur`).
 
 - Package: `pkgs.llama-cpp-rocm` (AMD ROCm backend; the machine has no NVIDIA GPU).
-- Bind: `127.0.0.1:8080` (localhost only — no external exposure, no firewall port opened).
+- Bind: `127.0.0.1:8081` (localhost only — no external exposure, no firewall port opened). Clients use `127.0.0.1:8080`, which is `llama-idle-proxy` (see below).
+- On demand only: not started at boot. `llama-idle-proxy` starts it on the first request and stops it after 300 s idle to free VRAM.
 - OpenAI-compatible API under `/v1` (Anthropic-compatible API also available); the model is served under the aliases `qwen3.8-27b-ud-iq2s-mtp` (current) and `qwen3.8-27b-ud-iq4xs-mtp` (legacy, kept for clients pinned to it) (`--alias`, comma-separated).
 - Models live in the service's StateDirectory `/var/lib/llama-cpp` (DynamicUser, sandboxed — no extra path grants needed):
   - `Qwen3.8-27B-UD-IQ2_S.gguf` (7.9 GB) — main model
