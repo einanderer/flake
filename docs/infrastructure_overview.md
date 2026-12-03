@@ -50,7 +50,8 @@ docs/         This documentation (infrastructure overview, hardware specs, AI st
 | `network/` | `server-uplink`, `tentacle-edge`, `ttvpn` (WireGuard hub/client) |
 | `profiles/` | Workstation profiles: `workstation-base` (tz, boot, workstation role), `workstation-desktop`, `workstation-laptop` |
 | `workstation/` | GUI/dev role modules: `ai.nix` (llama.cpp server), audio, Bluetooth, boot, cursor, filesystems, fonts, gaming (streaming, Remote Play), nix, nvidia, programs, udev, uxplay, virtualisation, wayland |
-| (top level) | `core.nix` (nix, nixpkgs, sops, nixos-version), `home.nix` (user + Home Manager), `secureboot.nix` (Lanzaboote), `nixpkgs.nix` (unfree allow-lists) |
+| `default/` | Self-administration: `nh-admin-gate` (sudo gate for `nh os switch`), `self-admin-mcp` (MCP binary on the stable system path) |
+| (top level) | `all.nix` (imports every module), `core.nix` (nix, nixpkgs, sops, nixos-version), `home.nix` (user + Home Manager), `secureboot.nix` (Lanzaboote), `nixpkgs.nix` (unfree allow-lists) |
 
 Machines select from this tree via options under `anderer.*` (e.g. `anderer.profiles.workstationDesktop.enable`, `anderer.os.workstation.ai`, `anderer.hardware.thinkpad.t470s`).
 
