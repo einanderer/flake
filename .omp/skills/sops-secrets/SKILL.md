@@ -1,11 +1,11 @@
 ---
 name: sops-secrets
-description: Manage SOPS-encrypted secrets in the flake (secrets/, .sops.yaml) — adding machines, rotating keys, editing and decrypting secrets. Use whenever creating, reading, or rotating secrets, or touching .sops.yaml.
+description: Manage SOPS-encrypted secrets in the flake (secrets.yaml, secrets/, .sops.yaml) — adding machines, rotating keys, editing and decrypting secrets. Use whenever creating, reading, or rotating secrets, or touching .sops.yaml.
 ---
 
 # sops-secrets
 
-Secrets in this flake are encrypted with SOPS and live in `secrets/`. The keyring config is `.sops.yaml`. Always work inside the dev shell (`nix develop`); never use ad-hoc installs.
+Shared secrets live in `secrets.yaml` (repo root), per-host secrets in `secrets/<host>.yaml`. The keyring config is `.sops.yaml`. Always work inside the dev shell (`nix develop`); never use ad-hoc installs.
 
 ## Add a new machine
 
@@ -13,16 +13,18 @@ Secrets in this flake are encrypted with SOPS and live in `secrets/`. The keyrin
    ```bash
    ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub
    ```
-2. Add the key to `.sops.yaml` (recipients section) and commit.
-3. Rotate existing encrypted secrets so the new key can decrypt them:
+2. Add the key to `.sops.yaml`. If the host gets its own file, add a `path_regex` rule for `secrets/<host>.yaml`. Commit.
+3. Rotate existing encrypted secrets so the new key can decrypt them, for every affected file:
    ```bash
    sops updatekeys secrets.yaml
+   sops updatekeys secrets/<host>.yaml
    ```
 
 ## Rotate keys for an existing machine
 
 ```bash
 sops updatekeys secrets.yaml
+sops updatekeys secrets/<host>.yaml
 ```
 After rotation all encrypted values are re-encrypted to the current key set.
 
