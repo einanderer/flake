@@ -4,7 +4,7 @@
 		"self-admin": {
 			"type": "stdio",
 			"command": "/run/current-system/sw/bin/self-admin-mcp",
-			"timeout": 2400,
+			"timeout": 2400000,
 			"env": {
 				"NH_ADMIN_FLAKE_DIR": "/home/anderer/flake",
 				"NH_ADMIN_LOCAL_HOSTS": "amateur",
