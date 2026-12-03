@@ -52,3 +52,4 @@
 - **Commit each verified change upon completion** — the moment a change is done and verified (build/test/read-back), commit it as its **own logical step**; do **not** carry verified, uncommitted work forward.
 - The **working directory is clean** after every step: no WIP, no half-applied files, no unstaged verified changes.
 - Never mix two steps into one commit.
+- **Push:** do not push unless the user asks. At the end of a task, report how many local commits are ahead of `origin/main`.
