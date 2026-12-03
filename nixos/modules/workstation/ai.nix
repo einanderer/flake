@@ -45,7 +45,7 @@ in
           "${packages.llama-cpp-prism}/bin/llama-server "
           + "--models-dir ${servedDir} "
           + "--models-preset ${servedDir}/presets.ini "
-          + "--models-max 1 "
+          + "--models-max 1 --fit-target 2048 "
           + "--flash-attn on --no-webui "
           + "--host 127.0.0.1 --port 8081";
       };
