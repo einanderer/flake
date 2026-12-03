@@ -43,7 +43,7 @@
 | `bettenlager` | Local Notebook | Multimedia, Streaming Client | Non-critical consumer device. |
 
 ## 📝 Development Workflow
-- **Linting/Formatting:** Uses `treefmt.nix` and `git-hooks.nix`.
+- **Linting/Formatting:** `nix fmt` runs treefmt (nixfmt, deadnix, nixf-diagnose). `git-hooks.nix` provides the pre-commit hooks inside `nix develop`; `.pre-commit-config.yaml` is a generated symlink, do not edit it.
 - **Dev Shell:** Use `nix develop` to enter a shell with `sops`, `ssh-to-age`, and `nixos-anywhere`.
 - **Ad-hoc Tools:** For temporary tools not in the dev shell, use `nix shell nixpkgs#<package>` or `nix run nixpkgs#<package>` instead of imperative package managers.
 
