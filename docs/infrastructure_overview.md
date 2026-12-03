@@ -10,7 +10,7 @@ This document provides a comprehensive overview of the managed NixOS infrastruct
 | `trolllollo` | Notebook | Mobile Workstation | ThinkPad T470s, Remote Play enabled |
 | `bettenlager` | Notebook | Mobile Workstation | ThinkPad X230, Remote Play enabled |
 | `tentacle` | VPS (Hetzner) | VPN Gateway | Critical Infrastructure, WireGuard Hub (`ttvpn`) |
-| `server` | Server | Network Uplink | Connectivity provider for the stack |
+| `server` | QEMU VM (inactive) | Unused | Kept for reference; DHCP uplink module `nixos/modules/network/server-uplink.nix` retained |
 
 All workstation hosts share the NixOS-side Home Manager setup (`home/anderer.nix` + `home/modules/*`), imported via `nixos/modules/home.nix`.
 
