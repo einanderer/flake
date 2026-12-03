@@ -240,7 +240,7 @@ Hosts in this repo (`machines/`): `amateur`, `bettenlager`, `server` (hostname
 |---|---|---|---|
 | `os_generations` | `nh os info` | read | no |
 | `os_build` | `nh os build` | build-only | no |
-| `os_dryrun` | `nh os switch -n …` (**4.5.0:** build-only; **`dry-activate`** is the activation preview) | dry (read-ish) | `[to-verify]` |
+| `os_dryrun` | `nh os dry-activate .#<host>` (activation preview) | dry (read-ish) | no |
 | `os_switch` | `nh os switch` | **mutating** | yes |
 | `os_boot` | `nh os boot` | **mutating** | yes |
 | `os_test` | `nh os test` | **mutating** (reversible) | yes |
@@ -258,9 +258,8 @@ and all `clean` commands are **deliberately not exposed**.
 **4.5.0 note:** the live mechanism behind `os_switch`/`os_rollback` is now
 the single-elevation model (§3.5) — `nh` elevates once via the gate and
 re-runs `nh __privileged <JSON op>` as the root worker; the gate validates
-that op JSON. And `os_dryrun` should map to `nh os dry-activate` for a true
-activation preview (4.5.0 `switch --dry` only builds — see
-`docs/mcp-self-admin.md`).
+that op JSON. `os_dryrun` maps to `nh os dry-activate` (true activation
+preview; in nh 4.5.0 `switch --dry` only builds; see `docs/mcp-self-admin.md`).
 
 ## 7. Environment / wiring facts for the agent harness config
 
