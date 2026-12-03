@@ -51,8 +51,12 @@
 - **Dev Shell:** Use `nix develop` to enter a shell with `sops`, `ssh-to-age`, and `nixos-anywhere`.
 - **Ad-hoc Tools:** For temporary tools not in the dev shell, use `nix shell nixpkgs#<package>` or `nix run nixpkgs#<package>` instead of imperative package managers.
 
+## 🔒 Approval Before Changes
+- No file edits, commits, reverts, `git reset`, deletions (files, reflog, Nix store, links), or deploys without explicit approval in chat.
+- Before any change, show the plan in chat: affected files, exact change, and every decision with impact (breaking changes, removed IDs, options, or aliases). Wait for an explicit "yes".
+
 ## 📦 Commit Discipline
-- **Commit each verified change upon completion** — the moment a change is done and verified (build/test/read-back), commit it as its **own logical step**; do **not** carry verified, uncommitted work forward.
+- Commit only after explicit approval; see Approval Before Changes.
 - The **working directory is clean** after every step: no WIP, no half-applied files, no unstaged verified changes.
 - Never mix two steps into one commit.
 - **Exception, lock update:** `nix flake update --commit-lock-file` (full update) is one commit for all inputs. Workflow in skill `flake-lock`.
