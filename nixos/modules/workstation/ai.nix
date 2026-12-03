@@ -13,12 +13,14 @@ let
     pkgs.omp
   ];
   # Plain directory in the user's home, so models are managed without sudo.
-  # The service sees it read-only via BindReadOnlyPaths.
+  # The service sees it read-only at servedDir via BindReadOnlyPaths. The home
+  # is 0700, so the dynamic user cannot traverse to modelDir itself.
   modelDir = "/home/anderer/llama-models";
+  servedDir = "/var/lib/llama-cpp/gguf";
 in
 {
   config = mkIf cfg.enable {
-    # llama.cpp in router mode: the unit names no model. Every GGUF in modelDir
+    # llama.cpp in router mode: the unit names no model. Every GGUF in servedDir
     # is listed under its file name (without .gguf) and loaded on the first
     # request that names it. --models-max 1 keeps one model in VRAM at a time.
     systemd.services.llama-cpp = mkIf cfg.ai {
@@ -32,16 +34,17 @@ in
         StateDirectory = "llama-cpp";
         CacheDirectory = "llama-cpp";
         WorkingDirectory = "/var/lib/llama-cpp";
-        # systemd performs this bind as root, so the dynamic user needs no
-        # access to /home/anderer. Requires the directory to exist before start.
-        BindReadOnlyPaths = [ modelDir ];
+        # systemd performs this bind as root. The dynamic user cannot traverse
+        # /home/anderer, so the bind target is servedDir. Requires modelDir to
+        # exist before start.
+        BindReadOnlyPaths = [ "${modelDir}:${servedDir}" ];
         Environment = [ "LLAMA_CACHE=/var/cache/llama-cpp" ];
         Restart = "on-failure";
         RestartSec = "300";
         ExecStart =
           "${pkgs.llama-cpp-rocm}/bin/llama-server "
-          + "--models-dir ${modelDir} "
-          + "--models-preset ${modelDir}/presets.ini "
+          + "--models-dir ${servedDir} "
+          + "--models-preset ${servedDir}/presets.ini "
           + "--models-max 1 --models-memory-margin 1024 "
           + "--flash-attn on --no-webui "
           + "--host 127.0.0.1 --port 8081";
