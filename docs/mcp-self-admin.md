@@ -61,10 +61,7 @@ changes, no apply, no root); in 4.5.0 `switch -n` is only **build-only**.
   `command` and `NH_ADMIN_GATE` are **stable system paths**: a flake
   rebuild that changes either package needs **no config edits** — the next
   `nh os switch` delivers the new binary under the same path, and GC can
-  never break the link. One-time transition note: until the first switch
-  that activates the install module has run, the stable path does not
-  exist yet — keep a freshly built `/nix/store/...` path in both configs
-  until that switch, then swap to the stable path.
+  never break the link.
 
 ## Environment configuration
 
