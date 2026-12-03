@@ -8,6 +8,7 @@
   `os_switch` (`confirm: true`, runs through the `nh-admin-gate`, no TTY).
   See `docs/mcp-self-admin.md` and the `flake-nixos` skill for the exact
   sequence.
+- **If the `self-admin` MCP is unavailable:** do not run any `nh os` command via bash. Stop, and report the MCP error to the user.
 - **Naming:** the MCP server/binary/package are `self-admin` / `self-admin-mcp` (hyphen). In tool names, hyphens become underscores: `mcp__self_admin__<tool>`.
 - **Remote host (human with a TTY only):** `nh os switch .#HOSTNAME --target-host HOSTNAME`
   — remote hosts are **not** in the MCP allowlist; agents must not run this (same TTY/sudo problem as local switch).
