@@ -24,7 +24,7 @@ in
     # ~45 to ~8 tok/s (flash-attn + KV shifting auto-disable). IQ2_S (7.9 GB)
     # fits with room to spare; serve it until VRAM grows. The legacy iq4xs
     # alias is kept comma-separated so clients pinned to it keep resolving.
-    # 2026-11-20: on-demand only — the idle reverse proxy (llama-idle-proxy on
+    # On-demand only — the idle reverse proxy (llama-idle-proxy on
     # 127.0.0.1:8080) starts this service on first request and stops it when
     # idle, so the model's ~9 GB VRAM is only occupied while actually in use.
     # Port moved 8080 -> 8081 (backend); the proxy owns the client-facing 8080.
