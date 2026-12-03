@@ -27,7 +27,7 @@
 
 ## 🏗️ Architecture & Structure
 - **`machines/`**: Host-specific NixOS configurations.
-- **`nixos/`**: System-wide NixOS modules and profiles (subtrees: `base/`, `hardware/`, `network/`, `profiles/`, `workstation/`).
+- **`nixos/`**: System-wide NixOS modules and profiles (`nixos/modules/`, subtrees: `base/`, `default/`, `hardware/`, `network/`, `profiles/`, `workstation/`).
 - **`home/`**: Home Manager configurations (user environment), incl. `nixvim/` LSP setup.
 - **`pkgs/`**: Custom package definitions (`pkgs/by-name/*` auto-collected into `packages.*`).
 - **`secrets/`**: Encrypted secrets managed by SOPS.
