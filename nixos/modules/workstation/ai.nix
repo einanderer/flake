@@ -12,26 +12,18 @@ let
     pkgs.pi-coding-agent
     pkgs.omp
   ];
+  # Plain directory in the user's home, so models are managed without sudo.
+  # The service sees it read-only via BindReadOnlyPaths.
+  modelDir = "/home/anderer/llama-models";
 in
 {
   config = mkIf cfg.enable {
-    # llama.cpp server (llama-server) replaces ollama: flags ported
-    # 1:1 from the old ollama config. Models live under the service's StateDirectory
-    # /var/lib/llama-cpp.
-    # IQ2_S -> IQ4_XS (quality) and back the same day: IQ4_XS
-    # (14.3 GB) + MTP draft (1.3 GB) does not fit in the RX 6950 XT's 16 GB
-    # VRAM, so the KV cache falls back to CPU RAM and decode collapses from
-    # ~45 to ~8 tok/s (flash-attn + KV shifting auto-disable). IQ2_S (7.9 GB)
-    # fits with room to spare; serve it until VRAM grows. The legacy iq4xs
-    # alias is kept comma-separated so clients pinned to it keep resolving.
-    # On-demand only — the idle reverse proxy (llama-idle-proxy on
-    # 127.0.0.1:8080) starts this service on first request and stops it when
-    # idle, so the model's ~9 GB VRAM is only occupied while actually in use.
-    # Port moved 8080 -> 8081 (backend); the proxy owns the client-facing 8080.
+    # llama.cpp in router mode: the unit names no model. Every GGUF in modelDir
+    # is listed under its file name (without .gguf) and loaded on the first
+    # request that names it. --models-max 1 keeps one model in VRAM at a time.
     systemd.services.llama-cpp = mkIf cfg.ai {
-      # Backend: unit is created (so the idle proxy can `systemctl start` it on
-      # demand) but not wanted by any target, so it does not auto-start at boot
-      # and VRAM is only occupied while a request is in flight.
+      # Created so llama-idle-proxy can start it on demand; not wanted by any
+      # target, so it does not start at boot.
       enable = true;
       wantedBy = [ ];
       serviceConfig = {
@@ -40,27 +32,24 @@ in
         StateDirectory = "llama-cpp";
         CacheDirectory = "llama-cpp";
         WorkingDirectory = "/var/lib/llama-cpp";
+        # systemd performs this bind as root, so the dynamic user needs no
+        # access to /home/anderer. Requires the directory to exist before start.
+        BindReadOnlyPaths = [ modelDir ];
         Environment = [ "LLAMA_CACHE=/var/cache/llama-cpp" ];
         Restart = "on-failure";
         RestartSec = "300";
-        # Same flags as the deployed server; port moved 8080 -> 8081 (proxy owns 8080).
         ExecStart =
           "${pkgs.llama-cpp-rocm}/bin/llama-server "
-          + "--alias qwen3.8-27b-ud-iq2s-mtp,qwen3.8-27b-ud-iq4xs-mtp "
-          + "--model /var/lib/llama-cpp/models/Qwen3.8-27B-UD-IQ2_S.gguf "
-          + "--spec-draft-model /var/lib/llama-cpp/models/mtp-Qwen3.8-27B-Q4_0.gguf "
-          + "--spec-type draft-mtp --spec-draft-n-max 4 "
-          + "--ctx-size 98304 --cache-type-k q4_0 --cache-type-v q4_0 "
-          + "--flash-attn on --batch-size 512 --ubatch-size 512 "
-          + "--context-shift --keep 4 --no-webui "
+          + "--models-dir ${modelDir} "
+          + "--models-max 1 --models-memory-margin 1024 "
+          + "--flash-attn on --no-webui "
           + "--host 127.0.0.1 --port 8081";
       };
     };
 
-    # Client-facing reverse proxy (127.0.0.1:8080), transparent to existing clients
-    # (they still hit :8080). Starts llama-cpp.service on first request (waits up to
-    # 90s for the model load) and stops it after 300s idle, freeing GPU VRAM.
-    # Returns 503 while the backend is down or loading.
+    # Client-facing reverse proxy (127.0.0.1:8080). Starts llama-cpp.service on
+    # the first request (waits up to 90s for the load) and stops it after 300s
+    # idle, freeing GPU VRAM. Returns 503 while the backend is down or loading.
     systemd.services.llama-idle-proxy = mkIf cfg.ai {
       description = "Idle reverse proxy for llama-cpp (starts/stops backend on demand)";
       wantedBy = [ "multi-user.target" ];
@@ -74,6 +63,7 @@ in
         RestartSec = "5s";
       };
     };
+
     environment.systemPackages = aiPackages ++ cfg.aiPackages;
   };
 }

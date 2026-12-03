@@ -7,38 +7,25 @@ Local AI stack on the `amateur` workstation: a **llama.cpp** `llama-server` (ROC
 Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstation.ai` (enabled only on `amateur`).
 
 - Package: `pkgs.llama-cpp-rocm` (AMD ROCm backend; the machine has no NVIDIA GPU).
-- Bind: `127.0.0.1:8081` (localhost only — no external exposure, no firewall port opened). Clients use `127.0.0.1:8080`, which is `llama-idle-proxy` (see below).
+- Mode: router (`--models-dir`). The unit names no model.
+- Model directory: `/home/anderer/llama-models`, in the user's home, so files are managed without sudo. The service sees it read-only through `BindReadOnlyPaths`. Create it once with `mkdir ~/llama-models` before the first start, otherwise the bind fails.
+- Model IDs: every `*.gguf` in the directory is listed under its file name without `.gguf`. A model loads on the first request that names it (`model` field in the JSON body).
+- Bind: `127.0.0.1:8081` (localhost only, no firewall port). Clients use `127.0.0.1:8080`, which is `llama-idle-proxy` (see below).
 - On demand only: not started at boot. `llama-idle-proxy` starts it on the first request and stops it after 300 s idle to free VRAM.
-- OpenAI-compatible API under `/v1` (Anthropic-compatible API also available); the model is served under the aliases `qwen3.8-27b-ud-iq2s-mtp` (current) and `qwen3.8-27b-ud-iq4xs-mtp` (legacy, kept for clients pinned to it) (`--alias`, comma-separated).
-- Models live in the service's StateDirectory `/var/lib/llama-cpp` (DynamicUser, sandboxed — no extra path grants needed):
-  - `Qwen3.8-27B-UD-IQ2_S.gguf` (7.9 GB) — main model
-  - `mtp-Qwen3.8-27B-Q4_0.gguf` (1.3 GB) — MTP draft model for speculative decoding
-  - `Qwen3.8-27B-UD-IQ4_XS.gguf` (13.4 GB) — present but **not served**: tried 2026-11-21, does not fit in the RX 6950 XT's 16 GB VRAM together with the MTP draft + KV cache (see note below)
-
-> **2026-11-21 VRAM note:** a same-day experiment served the IQ4_XS quant for
-> higher quality. Weights (14.3 GB) + MTP draft (1.3 GB) leave no room for the
-> KV cache in 16 GB VRAM, so llama.cpp moved the KV cache to CPU RAM and
-> auto-disabled flash-attn and KV cache shifting — decode collapsed from ~45 to
-> ~8 tok/s. Reverted to IQ2_S (measured 41–56 tok/s decode, ~560–700 tok/s
-> prefill, MTP draft acceptance 43–63%). Serve IQ4_XS again only with more VRAM
-> (bigger card) or a smaller `--ctx-size` + no MTP.
-
-Server flags (1:1 ported from the previous ollama config):
+- OpenAI-compatible API under `/v1`.
 
 | Flag | Value | Why |
 | :--- | :--- | :--- |
-| `--ctx-size` | `98304` | 96k-token context for long agent sessions (was `OLLAMA_CONTEXT_LENGTH`) |
-| `--cache-type-k` / `--cache-type-v` | `q4_0` | quantized KV cache → much larger usable context (was `OLLAMA_KV_CACHE_TYPE`) |
-| `--flash-attn` | `on` | attention memory savings (was `OLLAMA_FLASH_ATTENTION=1`) |
-| `--batch-size` / `--ubatch-size` | `512` / `512` | prompt-processing batches (Ollama defaults) |
-| `--context-shift` | on | sliding window for infinite conversations |
-| `--keep` | `4` | tokens kept from the initial prompt when shifting (Ollama default) |
-| `--spec-type draft-mtp` + `--spec-draft-model` + `--spec-draft-n-max 4` | | speculative decoding with the MTP draft model, as Ollama did |
-| `--n-gpu-layers` | *(unset → `auto`)* | all layers that fit in the RX 6950 XT's VRAM, the rest in RAM |
-| `--threads` | *(unset → auto)* | uses the 5800X's physical cores (was `OLLAMA_NUM_THREADS=8`) |
-| `--no-webui` | | no built-in web UI (Ollama also ran without one) |
+| `--models-dir` | `/home/anderer/llama-models` | scanned on start |
+| `--models-max` | `1` | one model in VRAM at a time; switching unloads the previous one |
+| `--models-memory-margin` | `1024` | MiB kept free per GPU, the desktop shares the card |
+| `--flash-attn` | `on` | attention memory savings |
+| `--no-webui` | | no built-in web UI |
+| `--host` / `--port` | `127.0.0.1` / `8081` | localhost only; the proxy owns 8080 |
 
-Agent clients are pointed at the local API endpoint `http://127.0.0.1:8080/v1`.
+Not set, on purpose: context size (`--fit` picks the largest context that fits each model), KV cache type (llama.cpp default f16), speculative decoding (no draft model), aliases, per-model presets.
+
+Agent clients use the local API endpoint `http://127.0.0.1:8080/v1` and the file-name model IDs above. Client configs (`~/.pi/agent/models.json`, `settings.json`) are outside this repo and must be updated by hand.
 
 ## Supporting tools
 
