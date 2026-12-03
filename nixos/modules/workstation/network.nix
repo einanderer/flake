@@ -51,7 +51,6 @@ in
 
     services.resolved.settings.Resolve = {
       StaleRetentionSec = 1800;
-      cache = "no-negative";
     };
 
     systemd.network.config = {
