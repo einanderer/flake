@@ -54,6 +54,12 @@ docs/         This documentation (infrastructure overview, hardware specs, AI st
 
 Machines select from this tree via options under `anderer.*` (e.g. `anderer.profiles.workstationDesktop.enable`, `anderer.os.workstation.ai`, `anderer.hardware.thinkpad.t470s`).
 
+## 📦 Custom Packages
+
+| Package | Purpose |
+| :--- | :--- |
+| `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
+
 ## 🤖 AI Stack
 
 Local AI stack on the `amateur` workstation: **llama.cpp** (ROCm build of `llama-server`) with tuned server flags, and three custom **MCP (Model Context Protocol)** stdio servers built in `pkgs/by-name/` (`ddg-mcp`: DuckDuckGo search; `whisper-mcp`: whisper.cpp transcription).
