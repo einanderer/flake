@@ -4,14 +4,14 @@
 
 ### NixOS Management
 - **Apply configuration (agent / headless — ALWAYS):** via the `self-admin` MCP
-  server (tools: `mcp__self_admin__*`): `os_status` → `os_dryrun` →
+  server: `os_status` → `os_dryrun` →
   `os_switch` (`confirm: true`, runs through the `nh-admin-gate`, no TTY).
-  See `docs/mcp-self-admin.md` and the `flake-nixos` skill for the exact
-  sequence.
+  See `docs/deployment.md` for what each step does, `docs/mcp-self-admin.md`
+  for the server and gate, and the `flake-nixos` skill for the exact sequence.
 - **If the `self-admin` MCP is unavailable:** do not run any `nh os` command via bash. Stop, and report the MCP error to the user.
-- **Naming:** the MCP server/binary/package are `self-admin` / `self-admin-mcp` (hyphen). In tool names, hyphens become underscores: `mcp__self_admin__<tool>`.
+- **Naming:** the MCP server is `self-admin`; binary and package are `self-admin-mcp`. Docs name tools by their bare MCP name (`os_status`); the prefix in front of it depends on the harness.
 - **Remote host (human with a TTY only):** `nh os switch .#HOSTNAME --target-host HOSTNAME`
-  — remote hosts are **not** in the MCP allowlist; agents must not run this (same TTY/sudo problem as local switch).
+  — asks for the remote sudo password on the local terminal (procedure in `docs/deployment.md`). Remote hosts are **not** in the MCP allowlist; agents must not run this (same TTY/sudo problem as local switch).
 - **Humans with a TTY only:** `nh os switch .` (sudo prompts for a password)
   — never use this from an agent, it dead-ends on "sudo: A terminal is
   required to authenticate".
@@ -32,7 +32,7 @@
 - **`pkgs/`**: Custom package definitions (`pkgs/by-name/*` auto-collected into `packages.*`).
 - **`secrets/`**: Per-host SOPS-encrypted files (`secrets/<host>.yaml`).
 - **`secrets.yaml`** (repo root): shared SOPS-encrypted file, referenced by `nixos/modules/`.
-- **`docs/`**: Documentation (infrastructure overview, hardware specs, AI stack; see `docs/infrastructure_overview.md`).
+- **`docs/`**: Documentation (infrastructure overview, deployment, hardware specs, AI stack; see `docs/infrastructure_overview.md`).
 - **`static/`**: Non-Nix sources & assets (MCP server code, wallpapers, patches).
 - **`scripts/`**: Local dev helpers — **git-ignored, machine-local only**.
 
@@ -48,7 +48,7 @@
 
 ## 📝 Development Workflow
 - **Linting/Formatting:** `nix fmt` runs treefmt (nixfmt, deadnix, nixf-diagnose). `git-hooks.nix` provides the pre-commit hooks inside `nix develop`; `.pre-commit-config.yaml` is a generated symlink, do not edit it.
-- **Dev Shell:** Use `nix develop` to enter a shell with `sops`, `ssh-to-age`, and `nixos-anywhere`.
+- **Dev Shell:** Use `nix develop` to enter a shell with `sops`, `ssh-to-age`, `nix-fast-build`, and `nixos-anywhere`.
 - **Ad-hoc Tools:** For temporary tools not in the dev shell, use `nix shell nixpkgs#<package>` or `nix run nixpkgs#<package>` instead of imperative package managers.
 
 ## 🔒 Approval Before Changes

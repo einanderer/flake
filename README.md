@@ -8,7 +8,8 @@ NixOS and Home Manager configuration for the hosts `amateur`, `trolllollo`,
 
 - [docs/infrastructure_overview.md](docs/infrastructure_overview.md): hosts, network, repository layout, module tree.
 - [AGENTS.md](AGENTS.md): operating rules for agents and humans (deploy, secrets, commits).
-- [docs/](docs/): hardware notes, AI stack, self-admin MCP, `nh` reference.
+- [docs/deployment.md](docs/deployment.md): how a configuration reaches each host.
+- [docs/](docs/): hardware notes, AI stack, self-admin MCP.
 
 ## Development
 

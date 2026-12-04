@@ -3,12 +3,12 @@
 # MCP self-admin security; see docs/mcp-self-admin.md).
 #
 # The MCP server drives nh as:
-#     nh os switch .#<host> --elevation-strategy <this binary's store path>
+#     nh os switch .#<host> --elevation-strategy <path of this script>
 # nh then invokes THIS script (as the unprivileged user) as
 #     nh-admin-gate env USER=... LOCALE_ARCHIVE=... PATH=... NIX_PATH=...
 #         <PROGRAM> <args...>
 # where <PROGRAM> is one of:
-#   <NH>/bin/nh    (content-addressed nh store path) — exactly
+#   <NH>/bin/nh    (any /nix/store/*/bin/nh) — exactly
 #         `__privileged <JSON op>` with <JSON op> =
 #         {"log_level":...,"op":{"<op>":{...}}}, <op> in
 #         {NixosActivate, NixosRollback}. The JSON names the system
@@ -17,12 +17,12 @@
 #   nix    (bare; resolved to /bin/nix via $NIX)   — exactly `build --no-link --profile <path> <drv-output>`, <path>=/nix/var/nix/profiles/system, <drv-output> is the nixos-system drv built for this host (driven by `nix derivation show`).
 #   ln     (bare; resolved to $LN, coreutils) — exactly `-sfn <src> /nix/var/nix/profiles/system`, <src> must match /nix/var/nix/profiles/system-*.
 #
-# Every accepted form re-verifies its target with `nix derivation show`:
-# only a `nixos-system-<this host>` derivation can ever be activated here, so
-# neither a model-/MCP-crafted argv nor a foreign system derivation can
-# escalate. The gate audits + validates, then re-executes itself via
-# `sudo -n` (a single NOPASSWD sudoers rule for exactly this store path is the
-# only privilege it ever receives) and, as root, execs the command exactly.
+# Every accepted form except `ln` checks its target with
+# `nix derivation show`: the derivation must be named
+# `nixos-system-<this host>-*`. The gate audits + validates, then re-executes
+# itself via `sudo -n` (the NOPASSWD sudoers rule names the stable path
+# /run/current-system/sw/bin/nh-admin-gate) and, as root, execs the command
+# exactly.
 set -euo pipefail
 
 NIX=@NIX@/bin/nix
@@ -70,10 +70,10 @@ AUDIT "env keys (${#ASGS[@]}): ${keylist%?}"
 
 # --- validate program -----------------------------------------------------------
 # Accept exactly: <SYSTEM>/bin/switch-to-configuration, bare `nix`, bare
-# `ln`, or the content-addressed nh store path itself
-# (<NH>/bin/nh __privileged <JSON op>, the current elevation contract).
-# All forms end in a `nix derivation show` re-verification against
-# `nixos-system-<this host>` (see below / in-branch).
+# `ln`, or an nh store path (/nix/store/*/bin/nh __privileged <JSON op>,
+# the current elevation contract). All forms except `ln` end in a
+# `nix derivation show` name check against `nixos-system-<this host>-*`
+# (see below / in-branch).
 drvskip=0
 case "$prog" in
   /nix/store/*/bin/switch-to-configuration) : ;;
@@ -161,8 +161,8 @@ if [ "$drvskip" -eq 0 ]; then
     *) : ;;   # s2c — argv pinned in the subcommand check below
   esac
 
-  # The target store path must be a `nixos-system-<this host>` derivation, so
-  # only THIS host's own system can ever be activated here. `nix derivation
+  # The target store path must belong to a derivation named
+  # `nixos-system-<this host>-*` (a name check). `nix derivation
   # show <path>` answers {"derivations":{"<drv-basename>.drv":{...}}} — take
   # that key and re-assemble the full drv store path. (ln is excluded: it
   # only touches the profile symlinks, whose argv is pinned by string
@@ -195,9 +195,10 @@ fi
 
 # --- elevate (re-exec self via sudo) or run as root --------------------------------
 # `sudo -n` never prompts: the NOPASSWD rule (nixos/modules/default/
-# nh-admin-gate.nix) covers exactly this store path and nothing else.
-# $0 is the store path nh invoked us with; the re-executed copy re-runs this
-# whole script as root and hits the env-exec below.
+# nh-admin-gate.nix) names /run/current-system/sw/bin/nh-admin-gate.
+# $0 is the path nh invoked us with (NH_ADMIN_GATE, that same stable path);
+# the re-executed copy re-runs this whole script as root and hits the
+# env-exec below.
 if [ "$(id -u)" -ne 0 ]; then
   AUDIT "re-exec via sudo (euid=$(id -u))"
   exec "$SUDO" -n "$0" env "$@"

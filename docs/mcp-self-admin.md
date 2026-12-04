@@ -5,17 +5,19 @@ MCP stdio server that lets the agent administer the local NixOS flake through
 state, build-only checks, a dry-run preview, and — strictly gated — mutating
 `switch`/`rollback`.
 
-Companion reading: `docs/nh-cli-map.md` (what `nh` can do, read vs
-mutating classes).
+Companion reading: `docs/deployment.md` (what a switch does on each host, end
+to end, including the remote hosts this server does not handle).
 
-**4.5.0 note:** since `nh` 4.5.0, mutating tools no longer hand individual
+**nh version:** `nh` is not pinned separately; it follows `nixpkgs`. This
+document describes the elevation contract in place since `nh` 4.5.0, checked
+against 4.5.2. Mutating tools do not hand individual
 `switch-to-configuration`/`nix build`/`ln` steps to the elevation program —
-`nh` elevates **once** per mutation and re-invokes its own content-addressed
-store path as `nh __privileged <JSON op>` (op ∈ {NixosActivate,
-NixosRollback}); the gate validates that op JSON field by field before
-re-elevating via `sudo -n` (see §Security model). And `os_dryrun` points at
-`nh os dry-activate` — the real activation preview (build + planned unit
-changes, no apply, no root); in 4.5.0 `switch -n` is only **build-only**.
+`nh` elevates **once** per mutation and re-invokes its own store path as
+`nh __privileged <JSON op>` (op ∈ {NixosActivate, NixosRollback}); the gate
+validates that op JSON field by field before re-elevating via `sudo -n` (see
+§Security model). And `os_dryrun` points at `nh os dry-activate` — the real
+activation preview (build + planned unit changes, no apply, no root);
+`switch -n` is only **build-only**.
 
 ## Build & wiring
 
@@ -34,34 +36,19 @@ changes, no apply, no root); in 4.5.0 `switch -n` is only **build-only**.
   configs reference that stable path, never a volatile `/nix/store` path,
   so flake rebuilds can't leave the MCP server pointing at a GC'd
   derivation.
-- Harness wiring (kept **locally, outside this git repo**) — Pi:
-  `~/.pi/agent/mcp.json`. It carries the same server with
-  `NH_ADMIN_REMOTE_HOSTS` empty (local-only; see
-  "Remote operation" below):
-
-  ```jsonc
-  {
-    "mcp": {
-      "servers": {
-        "self-admin": {
-          "type": "local",
-          "command": [ "/run/current-system/sw/bin/self-admin-mcp" ],
-          "environment": {
-            "NH_ADMIN_FLAKE_DIR": "/home/anderer/flake",
-            "NH_ADMIN_LOCAL_HOSTS": "amateur",
-            "NH_ADMIN_REMOTE_HOSTS": "",
-            "NH_ADMIN_GATE": "/run/current-system/sw/bin/nh-admin-gate"
-          }
-        }
-      }
-    }
-  }
-  ```
+- Harness wiring: the server is registered under the name `self-admin`.
+  `.omp/mcp.json` in this repo is the working example (omp). This document
+  names tools by their bare MCP name (`os_status`, `os_switch`, …); the
+  prefix an agent sees in front of it depends on the harness.
 
   `command` and `NH_ADMIN_GATE` are **stable system paths**: a flake
   rebuild that changes either package needs **no config edits** — the next
   `nh os switch` delivers the new binary under the same path, and GC can
   never break the link.
+
+  The client timeout in `.omp/mcp.json` is 40 min (`timeout: 2400000`). The
+  server allows `os_build` 60 min, so the client cuts off a longer build
+  first.
 
 ## Environment configuration
 
@@ -78,12 +65,18 @@ All config is env-driven; empty defaults make the server read-only.
 Every host argument of every tool is classified against the two allowlists;
 anything else is rejected inside the server before `nh` is ever spawned.
 
+The server starts `nh` with only `USER`, `LOCALE_ARCHIVE`, `PATH`, `NIX_PATH`,
+`HOME` and `TMPDIR` from its own environment. `nh` passes parts of its
+environment on in the gate's argv, and the gate rejects every key outside
+that list. `NH_FLAKE`, `NH_OS_FLAKE` and `NH_ELEVATION_STRATEGY` are not in
+it, so they cannot influence a call made by the server.
+
 ## Tool surface
 
 | Tool | Class | nh call | Params |
 | :--- | :--- | :--- | :--- |
 | `os_status` | read | `nh os info --elevation-strategy=none` + `git status` | — |
-| `os_generations` | read | `nh os info` | `limit` (10, max 50) |
+| `os_generations` | read | `nh os info --elevation-strategy=none` | `limit` (10, max 50) |
 | `os_build` | build-only (no activation, no root) | `nh os build .#<host> --elevation-strategy=none` | `hostname` (empty = local) |
 | `os_dryrun` | dry-run (activation preview) | `nh os dry-activate .#<host> --elevation-strategy=none` | `hostname` |
 | `search_packages` | read | `nh search packages <query>` | `query`, `limit` (15, max 50) |
@@ -91,39 +84,29 @@ anything else is rejected inside the server before `nh` is ever spawned.
 | `os_switch` | **mutating** | `nh os switch .#<host> --elevation-strategy <gate>` | `hostname`, `confirm: bool` |
 | `os_rollback` | **mutating** (recovery) | `nh os rollback -t <GEN> --elevation-strategy <gate>` | `hostname`, `generation` (0 = previous), `confirm: bool` |
 
+Server-side timeouts: `os_status` 30 s, `os_generations` 60 s, search 120 s,
+`os_dryrun` 15 min, `os_rollback` 10 min, `os_switch` 30 min, `os_build`
+60 min.
+
 Mutating tools require **all three**: allowlisted host, `confirm: true`, and a
 set+executable `NH_ADMIN_GATE` — and `nh` is invoked with
-`--elevation-strategy <gate store path>`, so any mutation rides layer 3 below.
-Under 4.5.0 that means a **single** elevation invocation per mutation
-(`nh __privileged <JSON op>`, not one per step). Run `os_dryrun` before
-`os_switch` — it is the true activation preview (4.5.0 `switch -n`
-would only build).
+`--elevation-strategy <NH_ADMIN_GATE>`, so any mutation rides layer 3 below:
+a **single** elevation invocation per mutation (`nh __privileged <JSON op>`,
+not one per step). Run `os_dryrun` before `os_switch` — it is the true
+activation preview (`switch -n` would only build).
 
 ## Remote operation
 
-The server code still supports allowlisted remote hosts
-(`--target-host <host>`), but in this deployment
-`NH_ADMIN_REMOTE_HOSTS` is intentionally empty in both harness
-configs: the MCP stdio client has no TTY for the prompts, so it
-cannot drive them:
+`NH_ADMIN_REMOTE_HOSTS` is empty and stays empty. Remote hosts are deployed
+by a human with a TTY; the procedure is in `docs/deployment.md`.
 
-- When a remote host IS allowlisted, remote mutation rides the gate:
-  the server probes `ssh -o BatchMode=yes <host> test -x
-  /run/current-system/sw/bin/nh-admin-gate`, then `nh` runs with the
-  remote gate path as `--elevation-strategy`; the remote gate
-  (identical build, installed by the same machine module, same
-  `NOPASSWD` sudoers shape) re-execs itself via `sudo -n` —
-  no TTY, no password prompt end-to-end. This only works with
-  **key-based** ssh. When the probe fails (password-login ssh, host
-  unreachable, gate not deployed), the server falls back to `auto`;
-  `nh` then picks doas/sudo/run0/pkexec remotely, which can prompt —
-  and behind stdio the run hangs at the remote end instead.
-- Read-only remote checks stay with the agent, outside MCP:
-  `nh os build .#<host>` (strategy `none`; `machines/` builds
-  locally — no ssh, no gate, no remote prompts).
-- Remote `os switch`/`os rollback` is executed by the user in an
-  interactive shell: `nh os dry-activate .#<host> --target-host <host>`
-  first (activation preview), then `nh os switch .#<host> --target-host <host>`.
+The server still contains a remote branch (`--target-host <host>`, with the
+target's `/run/current-system/sw/bin/nh-admin-gate` as elevation strategy).
+It does not work with `nh` 4.5.x: for a remote target `nh` accepts only
+`sudo`, `doas` or `run0` as elevation program and aborts on any other path
+("Unknown elevation program … does not support stdin password input for
+remote deployment"). The fallback strategy `auto` makes `nh` ask for the
+remote `sudo` password on a terminal, which a stdio server does not have.
 
 ## Security model (three layers)
 
@@ -140,13 +123,16 @@ cannot drive them:
 - Activation: option `anderer.security.nhAdminGate.enable` (default `true`) in
   `nixos/modules/default/nh-admin-gate.nix` installs a single
   `security.sudo-rs.extraRules` entry: user `anderer`, host `ALL`, option
-  `NOPASSWD`, command = **exactly the gate's store path** — no other command,
-  no arguments. That store path is the only privilege the gate can ever
-  receive.
-- Runtime: **4.5.0 contract (current)** — `nh` elevates once per mutation
+  `NOPASSWD`, command = `/run/current-system/sw/bin/nh-admin-gate`, the
+  stable path. The rule names no other command and does not restrict
+  arguments; checking them is the gate's job. It is the only `NOPASSWD`
+  sudo rule: any other `sudo -n` fails with "A terminal is required to
+  authenticate".
+- Runtime: **contract since nh 4.5.0** — `nh` elevates once per mutation
   and invokes the gate as
-  `nh-admin-gate env USER=… LOCALE_ARCHIVE=… PATH=… NIX_PATH=… <nh store path>
-  __privileged <JSON op>`, where the op is `{NixosActivate:{action:"Switch",
+  `nh-admin-gate env USER=… LOCALE_ARCHIVE=… PATH=… NIX_PATH=… <nh>
+  __privileged <JSON op>`. `<nh>` must match `/nix/store/*/bin/nh`; the gate
+  does not pin one `nh` build. The op is `{NixosActivate:{action:"Switch",
   switch_to_configuration, system, continue_on_activation_failure:false,
   install_bootloader:false, systemd_run, nix_args:[]}}` or
   `{NixosRollback:{target_profile, previous_profile, switch_to_configuration,
@@ -154,22 +140,21 @@ cannot drive them:
   name, action = `Switch` only, `install_bootloader`/
   `continue_on_activation_failure` must be `false`, empty `nix_args`, exact
   `switch_to_configuration` = `<system>/bin/switch-to-configuration` or
-  `<target_profile>/bin/switch-to-configuration`, target profiles must be
-  real `/nix/var/nix/profiles/system-<gen>-link` symlinks) — and then re-runs
-  the derivation check: only a `nixos-system-<this host>` derivation can ever
-  be activated here. (The old per-step argv forms —
-  `<SYSTEM>/bin/switch-to-configuration <sub>`, `nix build --no-link --profile
-  /nix/var/nix/profiles/system <drv>`, `ln -sfn <profile> /nix/var/nix/profiles/system`
-  — are still accepted and validated for defense-in-depth, in case an older
-  `nh` version is ever reinstalled.)
+  `<target_profile>/bin/switch-to-configuration`, `target_profile` must be
+  an existing `/nix/var/nix/profiles/system-<gen>-link` symlink) — and then
+  checks the derivation name: `nix derivation show` on the system path must
+  yield a derivation named `nixos-system-<this host>-*`. (The old per-step
+  argv forms — `<SYSTEM>/bin/switch-to-configuration <sub>`, `nix build
+  --no-link --profile /nix/var/nix/profiles/system <drv>`, `ln -sfn <profile>
+  /nix/var/nix/profiles/system` — are still accepted and validated, in case
+  an older `nh` version is ever reinstalled.)
 - Runtime: the env-prefix argv before the program is re-validated
   (allowlist `USER|LOCALE_ARCHIVE|PATH|NIX_PATH|HOME|TMPDIR`); the gate
   re-executes itself via `sudo -n` (non-interactive; no fallback to a
   non-elevated run, which is also the server's policy) and, as root, execs
   the validated command byte-exact.
 
-Neither a wrong/compromised argv nor a foreign `nixos-system-*` derivation can
-escalate through it. The 5 reject tests all exit 1 **before** the sudo re-exec.
+Every rejection exits 1 **before** the `sudo` re-exec.
 
 ## Deliberately NOT exposed
 

@@ -38,7 +38,7 @@ static/       Non-Nix source trees and assets (whisper-mcp source, wallpapers, p
 scripts/      Local dev helpers (git-ignored; machine-local only)
 secrets/      Per-host SOPS files (secrets.yaml is the shared/global one)
 archived/     Retired modules preserved for reference (server monitoring stack, spotify-unfree)
-docs/         This documentation (infrastructure overview, hardware specs, AI stack)
+docs/         This documentation (infrastructure overview, deployment, hardware specs, AI stack)
 ```
 
 ### NixOS module tree (`nixos/modules/`)
@@ -60,7 +60,11 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | Package | Purpose |
 | :--- | :--- |
 | `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
+| `llama-cpp-prism` | PrismML fork of llama.cpp, ROCm build; the `llama-server` behind `services.llama-cpp`. See [ai.md](./ai.md). |
 | `llama-idle-proxy` | Reverse proxy in front of llama-server: starts the backend on first request, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8080, forwards to 127.0.0.1:8081. Configured in `nixos/modules/workstation/ai.nix`. |
+| `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
+| `nixos-channel` | Bash script that polls `prometheus.nixos.org` for channel and Hydra build status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
+| `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
 
 ## 🤖 AI Stack
 
@@ -89,6 +93,7 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
 
 ## 🏗️ CI & Development Workflow
 
+- **Deployment:** how a configuration reaches each host is in [deployment.md](./deployment.md).
 - **Dev Shell** (`nix develop`): `sops`, `ssh-to-age`, `nix-fast-build`, `nixos-anywhere`, plus treefmt and pre-commit inputs from `flake-root`.
 - **CI** (`.github/workflows/check.yaml`): runs on PRs and pushes to `main` — installs **Lix**, then runs `nix-fast-build` flake checks.
 - **Linting/Formatting:** `treefmt.nix` plus `git-hooks.nix` pre-commit hooks.

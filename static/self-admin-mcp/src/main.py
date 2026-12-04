@@ -24,10 +24,10 @@ Security model (three independent layers, this is the OUTERMOST one only):
        NH_ADMIN_REMOTE_HOSTS hosts switchable WITH --target-host <host>
      Every host argument is validated against these; nothing else reaches nh.
   2. `confirm: true` is mandatory on mutating tools (model-visible 2nd ring).
-  3. OS-level: mutating runs only through an elevation strategy that is a
-     content-addressed gate binary (sudoers NOPASSWD rule); the gate re-validates
-     host/scope itself, so a compromised/wrong argv still cannot escalate.
-     `NH_ADMIN_GATE` names that binary; when unset, mutating tools refuse.
+  3. OS-level: mutating runs only through an elevation strategy that is the
+     gate binary named by `NH_ADMIN_GATE` (sudoers NOPASSWD rule on its stable
+     path); the gate re-validates the argv and the derivation name itself.
+     When `NH_ADMIN_GATE` is unset, mutating tools refuse.
 
 Deliberately NOT exposed: `nh clean *` (destructive store cleanup),
 `nh os boot`, `nh os test`, `nh home *` (this flake has no standalone
@@ -59,13 +59,13 @@ NH_BIN = os.environ.get("NH_ADMIN_NH_BIN", "/run/current-system/sw/bin/nh")
 _REMOTE_GATE_PATHS = {}
 
 # Env hygiene for the launched `nh`:
-#   `nh` is a Go binary that FORWARDS its own process env into the
+#   `nh` FORWARDS parts of its own process env into the
 #   elevation-strategy argv (nh os switch/rollback). The gate validates
 #   every KEY=val in that argv against a strict allowlist — see
-#   nh-admin-gate.sh (env-key allowlist at the L58-62 case). Any key OUTSIDE
+#   nh-admin-gate.sh (env-key allowlist). Any key OUTSIDE
 #   that allowlist makes the gate REJECT the whole invocation (fail-closed,
 #   correct behavior).
-#   This module is driven by the agent harness (e.g. pi) and inherits
+#   This module is driven by the agent harness and inherits
 #   NH_ADMIN_*, PWD, USER,
 #   SHELL, TERM, SHLVL, XDG_*, HOME, PATH, NIX_PATH (…). If we launched `nh`
 #   with the full env, the gate would see NH_ADMIN_*, PWD, TERM, … and
@@ -128,6 +128,11 @@ def _probe_remote_gate(host: str) -> str:
     `test -x` over ssh (BatchMode, 10s cap). Any failure (host down,
     gate not deployed) yields "" and the caller falls back to
     `auto` elevation (bootstrap mode). Caches per process life.
+
+    Not usable with nh 4.5.x: for a remote target nh accepts only sudo,
+    doas or run0 as elevation program and aborts on a gate path.
+    NH_ADMIN_REMOTE_HOSTS stays empty (docs/mcp-self-admin.md,
+    "Remote operation").
     """
     if host in _REMOTE_GATE_PATHS:
         return _REMOTE_GATE_PATHS[host]
@@ -380,11 +385,11 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
     #             (identical binary, NOPASSWD sudoers rule installed by
     #             the same `anderer.security.nhAdminGate` module). The
     #             gate re-validates argv + nixos-system-<that host>
-    #             and re-execs via sudo -n, so no TTY / no password
-    #             prompt is needed end-to-end. If the gate is not
-    #             deployed to that host yet, fall back to `auto`
-    #             (bootstrap deploy mode) and log it; the remote sudo
-    #             prompt, if any, is handled by nh's TTY contract.
+    #             and re-execs via sudo -n. NOT usable with nh 4.5.x:
+    #             for a remote target nh accepts only sudo, doas or run0
+    #             and aborts on a gate path; with `auto` it asks for the
+    #             remote sudo password on a terminal. Kept unreachable by
+    #             an empty NH_ADMIN_REMOTE_HOSTS (docs/mcp-self-admin.md).
     if kind == "remote":
         remote_gate = _probe_remote_gate(host)
         if remote_gate:

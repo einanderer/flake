@@ -31,7 +31,7 @@ Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this 
 
 ## Supporting tools
 
-- **`amdgpu_top`** + **`taskwarrior3`** — supporting tools from the same machine file (GPU monitoring / task management).
+- **`amdgpu_top`**: GPU monitoring, installed from `machines/amateur.nix`.
 
 ## MCP Servers (`pkgs/by-name/`)
 
@@ -40,7 +40,7 @@ One hand-rolled MCP stdio server is packaged (`self-admin-mcp`, build rule in `p
 | Package | Purpose | Notes |
 | :--- | :--- | :--- |
 | `whisper-mcp` (source only, not packaged) | Audio transcription via `whisper-cpp` (`whisper-cli`) | Source in `static/whisper-mcp/src/`; package rule removed in `4d9fd6f`. |
-| `self-admin-mcp` | NixOS self-administration via `nh` (see `docs/mcp-self-admin.md`) | Plain `subprocess`-driven server (`static/self-admin-mcp/src/main.py`); 8 tools split read/build-only/mutating; host allowlists + content-addressed gate binary (`NH_ADMIN_GATE`) |
+| `self-admin-mcp` | NixOS self-administration via `nh` (see `docs/mcp-self-admin.md`) | Plain `subprocess`-driven server (`static/self-admin-mcp/src/main.py`); 8 tools split read/build-only/mutating; host allowlists + gate binary at a stable system path (`NH_ADMIN_GATE`) |
 
 ## NixOS Channel Monitor
 

@@ -5,10 +5,11 @@ description: "Guided NixOS operation selection: pick host (amateur/tentacle/trol
 
 # nixos-wahl — guided NixOS operations
 
-For NixOS operations (status, dry-run, build, switch, rollback) on the 4-host flake.
+For NixOS operations (status, dry-run, build, switch, rollback) on this flake.
 Asks host + action via `ask`, then runs the matching `self-admin` MCP
-tool (prefix `mcp__self_admin__`). See the `flake-nixos` skill for repo layout,
-host inventory and boundaries.
+tool (named here by its bare MCP name; the prefix depends on the harness).
+See the `flake-nixos` skill for the apply sequence and boundaries, AGENTS.md
+for host inventory and repo layout.
 
 ## When to use
 

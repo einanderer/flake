@@ -10,11 +10,10 @@
 # OS-level gate for `nh` self-admin mutations (layer 3; see
 # docs/mcp-self-admin.md). The bash script lives in
 # static/self-admin-gate/nh-admin-gate.sh (plain shell, so no nix-string
-# escaping games); this rule only injects the store paths for bash/nh/nix/
+# escaping games); this rule only injects the store paths for bash/nix/
 # jq/coreutils via the @TOKEN@ substitution and puts the script at bin/.
-# The @NH@ pin (content-addressed nh store path) lets the gate recognize
-# the current `nh __privileged <JSON op>` elevation contract without
-# parsing a version number from the binary.
+# The script contains no @NH@ token: it accepts any /nix/store/*/bin/nh,
+# so the @NH@ expression below replaces nothing.
 stdenv.mkDerivation {
   pname = "nh-admin-gate";
   version = "1";
