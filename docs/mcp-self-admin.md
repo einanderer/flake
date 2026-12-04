@@ -117,7 +117,18 @@ Remote hosts are deployed by a human with a TTY; the procedure is in
 1. **Env allowlist** (empty by default) — host validation in the server;
    nothing else reaches `nh`.
 2. **`confirm: true`** — model-visible second ring on mutating tools.
-3. **OS-level gate** (`nh-admin-gate`) — the outermost layer; see below.
+3. **OS-level gate** (`nh-admin-gate`) — the innermost layer, the last check
+   before root; see below.
+
+The layers are no privilege boundary against the user `anderer`. The gate
+limits the form of an operation (the system `nh`, one validated op, a system
+named `nixos-system-<host>-*`), not its content:
+
+- Whoever can write the flake tree decides what a switch activates as root.
+- The derivation check is a name check; any derivation with that name passes.
+- `os_dryrun` runs the `switch-to-configuration` of the freshly built tree as
+  root without `confirm`. It changes nothing as long as no module defines
+  activation scripts with `supportsDryActivation`; none does today.
 
 ### `nh-admin-gate`
 
