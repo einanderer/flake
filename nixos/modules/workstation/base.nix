@@ -24,6 +24,7 @@ in
 
     security = {
       polkit.enable = true;
+      soteria.enable = true;
       pam.loginLimits = [
         # Allow audio group to set RT priorities
         {
