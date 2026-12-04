@@ -3,7 +3,7 @@
 # MCP self-admin security; see docs/mcp-self-admin.md).
 #
 # The MCP server drives nh as:
-#     nh os switch .#<host> --elevation-strategy <path of this script>
+#     nh os switch|dry-activate .#<host> --elevation-strategy <path of this script>
 # nh then invokes THIS script (as the unprivileged user) as
 #     nh-admin-gate env USER=... LOCALE_ARCHIVE=... PATH=... NIX_PATH=...
 #         <NH>/bin/nh __privileged <JSON op>
@@ -93,7 +93,11 @@ check_system_drv() {
 opname=$(jget '(.op | keys | .[0]) // empty')
 case "$opname" in
   NixosActivate)
-    [ "$(jget '.op.NixosActivate.action // empty')" = "Switch" ] || { AUDIT "REJECT: NixosActivate action != 'Switch'"; exit 1; }
+    action=$(jget '.op.NixosActivate.action // empty')
+    case "$action" in
+      Switch|DryActivate) : ;;
+      *) AUDIT "REJECT: NixosActivate action '$action' not allowed"; exit 1 ;;
+    esac
     [ "$(jget '.op.NixosActivate.install_bootloader')" = "false" ] || { AUDIT "REJECT: install_bootloader must be false"; exit 1; }
     [ "$(jget '.op.NixosActivate.continue_on_activation_failure')" = "false" ] || { AUDIT "REJECT: continue_on_activation_failure must be false"; exit 1; }
     [ "$(jget '.op.NixosActivate.nix_args | length // 0')" -eq 0 ] || { AUDIT "REJECT: NixosActivate nix_args must be empty"; exit 1; }
@@ -103,7 +107,7 @@ case "$opname" in
     [[ "$system" =~ ^${STORE_RE}$ ]] || { AUDIT "REJECT: system '$system' is not a store path"; exit 1; }
     [ "$s2c" = "$system/bin/switch-to-configuration" ] || { AUDIT "REJECT: s2c '${s2c}' != '<system>/bin/switch-to-configuration'"; exit 1; }
     check_system_drv "$system"
-    AUDIT "nh NixosActivate ok: action=Switch systemd_run=$(jget '.op.NixosActivate.systemd_run // empty')"
+    AUDIT "nh NixosActivate ok: action=$action systemd_run=$(jget '.op.NixosActivate.systemd_run // empty')"
     ;;
   NixosRollback)
     tp=$(jget '.op.NixosRollback.target_profile // empty')

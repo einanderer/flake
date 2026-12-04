@@ -20,7 +20,7 @@ in front of it depends on the harness.
 2. os_build         # build-only, no root, safe anytime (or skip —
                        os_switch builds if needed)
 3. os_dryrun        # activation preview (build + planned unit changes,
-                       nothing applied, no root — nh os dry-activate)
+                       nothing applied; root via the nh-admin-gate)
 4. os_switch        # confirm: true; runs through the nh-admin-gate
                      (NOPASSWD sudo, no TTY required)
 5. os_status        # verify latest == current, boot default updated
@@ -54,5 +54,5 @@ See AGENTS.md, "Host Inventory" and "Architecture & Structure".
 ## Boundaries
 
 - MCP `os_switch`/`os_rollback` are **mutating** and gated (confirm + allowlisted host + gate).
-- `os_dryrun` maps to `nh os dry-activate` — the real activation preview (build + planned unit changes, no apply, no root). `nh os switch -n` is build-only in nh 4.5.x.
+- `os_dryrun` maps to `nh os dry-activate` — the real activation preview (build + planned unit changes, no apply; as root through the gate, no confirm). `nh os switch -n` is build-only in nh 4.5.x.
 - Remote hosts are **not** in the MCP allowlist. Agents must not run `nh` against remote hosts (see AGENTS.md).

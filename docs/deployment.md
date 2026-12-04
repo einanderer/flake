@@ -55,9 +55,9 @@ The other commands stop earlier:
 
 - `os_build` / `nh os build` ends after step 2. It leaves a `result` symlink
   in the flake directory (git-ignored), which is a GC root for that build.
-- `os_dryrun` / `nh os dry-activate` runs steps 1 and 2, then
-  `switch-to-configuration dry-activate` without root: it lists the units
-  that would stop, start or restart and changes nothing.
+- `os_dryrun` / `nh os dry-activate` runs steps 1 and 2, then elevates like
+  step 3 and runs `switch-to-configuration dry-activate` as root: it lists
+  the units that would stop, start or restart and changes nothing.
 - `nh os switch --dry` ends after step 2 and shows no unit plan.
 
 ## Rollback

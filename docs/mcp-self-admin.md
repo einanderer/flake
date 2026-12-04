@@ -15,9 +15,10 @@ against 4.5.2. Mutating tools do not hand individual
 `nh` elevates **once** per mutation and re-invokes its own store path as
 `nh __privileged <JSON op>` (op ∈ {NixosActivate, NixosRollback}); the gate
 validates that op JSON field by field before re-elevating via `sudo -n` (see
-§Security model). And `os_dryrun` points at `nh os dry-activate` — the real
-activation preview (build + planned unit changes, no apply, no root);
-`switch -n` is only **build-only**.
+§Security model). `os_dryrun` points at `nh os dry-activate` — the real
+activation preview (build + planned unit changes, no apply). It takes the
+same elevation path, because `switch-to-configuration dry-activate` only runs
+as root; `switch -n` is only **build-only**.
 
 ## Build & wiring
 
@@ -79,7 +80,7 @@ it, so they cannot influence a call made by the server.
 | `os_status` | read | `nh os info --json --elevation-strategy=none` + `git status` | — |
 | `os_generations` | read | `nh os info --json --elevation-strategy=none` | `limit` (10, max 50) |
 | `os_build` | build-only (no activation, no root) | `nh os build .#<host> --elevation-strategy=none` | `hostname` (empty = local) |
-| `os_dryrun` | dry-run (activation preview) | `nh os dry-activate .#<host> --elevation-strategy=none` | `hostname` |
+| `os_dryrun` | dry-run (activation preview, root via gate) | `nh os dry-activate .#<host> --elevation-strategy <gate>` | `hostname` |
 | `search_packages` | read | `nh search packages <query>` | `query`, `limit` (15, max 50) |
 | `search_options` | read | `nh search options <query>` | `query`, `limit` (15, max 50) |
 | `os_switch` | **mutating** | `nh os switch .#<host> --elevation-strategy <gate>` | `hostname`, `confirm: bool` |
@@ -100,6 +101,9 @@ set+executable `NH_ADMIN_GATE` — and `nh` is invoked with
 a **single** elevation invocation per mutation (`nh __privileged <JSON op>`,
 not one per step). Run `os_dryrun` before `os_switch` — it is the true
 activation preview (`switch -n` would only build).
+
+`os_dryrun` requires the allowlisted host and the gate, but no `confirm`: it
+rides the same layer 3 with `action = DryActivate` and changes nothing.
 
 ## Remote operation
 
@@ -139,7 +143,7 @@ Remote hosts are deployed by a human with a TTY; the procedure is in
   install_bootloader:false, systemd_run, nix_args:[]}}` or
   `{NixosRollback:{target_profile, previous_profile, switch_to_configuration,
   systemd_run}}`. The gate validates the **op JSON field by field** (op
-  name, action = `Switch` only, `install_bootloader`/
+  name, action = `Switch` or, for `os_dryrun`, `DryActivate`, `install_bootloader`/
   `continue_on_activation_failure` must be `false`, empty `nix_args`,
   `system` must be a bare store path, exact
   `switch_to_configuration` = `<system>/bin/switch-to-configuration` or

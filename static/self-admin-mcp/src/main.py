@@ -10,9 +10,9 @@ Tool surface (see docs/mcp-self-admin.md for the full contract):
     search_options     `nh search options`   (read-only option search)
   build-only (no activation, no boot entry, no root):
     os_build           `nh os build .#<host>`
-    os_dryrun          `nh os dry-activate .#<host>` (activation preview —
-                       planned unit changes, build + preview, no activation,
-                       no root; strategy `none` verified against nh 4.5.0)
+  dry-run (root through the gate, nothing applied, no `confirm`):
+    os_dryrun          `nh os dry-activate .#<host>` via elevation strategy
+                       = gate (activation preview: planned unit changes)
   mutating (require `confirm: true` AND the elevated gate path to be set):
     os_switch          `nh os switch .#<host>` via elevation strategy = gate
     os_rollback        `nh os rollback [-t GEN]` via elevation strategy = gate
@@ -25,10 +25,10 @@ Security model (three independent layers, this is the OUTERMOST one only):
      A host argument must be the local host name and be in that list;
      nothing else reaches nh.
   2. `confirm: true` is mandatory on mutating tools (model-visible 2nd ring).
-  3. OS-level: mutating runs only through an elevation strategy that is the
-     gate binary named by `NH_ADMIN_GATE` (sudoers NOPASSWD rule on its stable
-     path); the gate re-validates the argv and the derivation name itself.
-     When `NH_ADMIN_GATE` is unset, mutating tools refuse.
+  3. OS-level: os_dryrun and the mutating tools run only through an elevation
+     strategy that is the gate binary named by `NH_ADMIN_GATE` (sudoers
+     NOPASSWD rule on its stable path); the gate re-validates the argv and
+     the derivation name itself. When `NH_ADMIN_GATE` is unset, they refuse.
 
 Deliberately NOT exposed: `nh clean *` (destructive store cleanup),
 `nh os boot`, `nh os test`, `nh home *` (this flake has no standalone
@@ -61,7 +61,7 @@ NH_BIN = os.environ.get("NH_ADMIN_NH_BIN", "/run/current-system/sw/bin/nh")
 
 # Env hygiene for the launched `nh`:
 #   `nh` FORWARDS parts of its own process env into the
-#   elevation-strategy argv (nh os switch/rollback). The gate validates
+#   elevation-strategy argv (nh os dry-activate/switch/rollback). The gate validates
 #   every KEY=val in that argv against a strict allowlist — see
 #   nh-admin-gate.sh (env-key allowlist). Any key OUTSIDE
 #   that allowlist makes the gate REJECT the whole invocation (fail-closed,
@@ -136,6 +136,11 @@ def _check_host(host: str) -> str | None:
             f"{LOCAL_HOSTS_TEXT!r}; reconfigure the server env before switching"
         )
     return None
+
+
+def _gate_ok() -> bool:
+    """True when NH_ADMIN_GATE names an executable."""
+    return bool(GATE) and os.access(GATE, os.X_OK)
 
 
 def _run(
@@ -221,8 +226,8 @@ def _t_os_status() -> dict:
         "host": _default_host(),
         "flake_dir": FLAKE_DIR,
         "local_allowlist": LOCAL_HOSTS_TEXT,
-        "gate": GATE or "(unset — mutating tools disabled)",
-        "gate_ok": bool(GATE) and os.access(GATE, os.X_OK),
+        "gate": GATE or "(unset — os_dryrun and mutating tools disabled)",
+        "gate_ok": _gate_ok(),
     }
     info, r = _os_info(TIMEOUTS["status"])
     if info is not None:
@@ -279,19 +284,28 @@ def _t_os_build(hostname: str = "") -> dict:
 def _t_os_dryrun(hostname: str = "") -> dict:
     """Dry run: `nh os dry-activate` — build + preview the activation (which
     units would stop/reload/start) without applying or changing the boot
-    default. Runs without elevation (strategy `none`); verified against
-    nh 4.5.0 on the local host.
+    default. `switch-to-configuration dry-activate` needs root, so the preview
+    takes the gate like a mutation; it changes nothing and needs no `confirm`.
     """
     err = _check_host(hostname)
     if err:
         return {"ok": False, "error": err}
     host = hostname or _default_host()
+    if not _gate_ok():
+        return {
+            "ok": False,
+            "error": (
+                "NH_ADMIN_GATE unset or not executable — the activation "
+                "preview needs root. Use os_build for a build-only check."
+            ),
+        }
     args = [
         NH_BIN,
         "os",
         "dry-activate",
         f".#{host}",
-        "--elevation-strategy=none",
+        "--elevation-strategy",
+        GATE,
     ]
     r = _run(args, TIMEOUTS["dry"])
     r["class"] = "dry-run"
@@ -338,7 +352,7 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
             "error": "confirm=true required for this mutating operation; "
             "show the user the dry-run (os_dryrun) first",
         }
-    if not GATE or not os.access(GATE, os.X_OK):
+    if not _gate_ok():
         return {
             "ok": False,
             "error": (
@@ -418,9 +432,10 @@ def main() -> None:
         description=(
             "Runs `nh os dry-activate` — builds the configuration and previews "
             "the activation (planned unit stop/reload/start actions) WITHOUT "
-            "applying or changing the boot default. Runs without elevation; "
-            "safe to call any time. ALWAYS run this before os_switch and "
-            "show its output to the user."
+            "applying or changing the boot default. The preview runs as root "
+            "through the elevated gate and changes nothing, so it needs no "
+            "confirm. ALWAYS run this before os_switch and show its output to "
+            "the user."
         ),
     )
     def tool_os_dryrun(hostname: str = "") -> dict:
