@@ -11,7 +11,8 @@
 # static/self-admin-gate/nh-admin-gate.sh (plain shell, so no nix-string
 # escaping games); this rule only injects the store paths for bash/nix/
 # jq/coreutils via the @TOKEN@ substitution and puts the script at bin/.
-# The script accepts any nh store path, so nh is not an input here.
+# The script accepts only the nh that /run/current-system/sw/bin/nh resolves
+# to, so nh is not an input here.
 stdenv.mkDerivation {
   pname = "nh-admin-gate";
   version = "1";

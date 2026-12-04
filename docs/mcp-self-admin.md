@@ -61,7 +61,7 @@ All config is env-driven; empty defaults make the server read-only.
 | `NH_ADMIN_FLAKE_DIR` | flake dir; `cwd` for every `nh` call | `/home/anderer/flake` |
 | `NH_ADMIN_LOCAL_HOSTS` | names this box may have to be switchable, separated by commas or whitespace | `""` → no switch possible |
 | `NH_ADMIN_GATE` | gate binary path (stable: `/run/current-system/sw/bin/nh-admin-gate`); mutating tools **refuse** when unset or not executable (no fallback) | `""` → read-only server |
-| `NH_ADMIN_NH_BIN` | the `nh` binary | `/run/current-system/sw/bin/nh` |
+| `NH_ADMIN_NH_BIN` | the `nh` binary; must resolve to the system `nh`, or the gate rejects `os_dryrun`/`os_switch`/`os_rollback` | `/run/current-system/sw/bin/nh` |
 
 A host argument must be empty or the local host name, and the local host
 name must be in `NH_ADMIN_LOCAL_HOSTS` (exact match); anything else is
@@ -136,9 +136,9 @@ Remote hosts are deployed by a human with a TTY; the procedure is in
 - Runtime: **contract since nh 4.5.0** — `nh` elevates once per mutation
   and invokes the gate as
   `nh-admin-gate env USER=… LOCALE_ARCHIVE=… PATH=… NIX_PATH=… <nh>
-  __privileged <JSON op>`; nothing else is accepted. `<nh>` must be
-  `/nix/store/<hash>-<name>/bin/nh` (anchored, no `..`); the gate does not
-  pin one `nh` build. The op is `{NixosActivate:{action:"Switch",
+  __privileged <JSON op>`; nothing else is accepted. `<nh>` must be the
+  store path that `/run/current-system/sw/bin/nh` resolves to; any other
+  `nh` is rejected. The op is `{NixosActivate:{action:"Switch",
   switch_to_configuration, system, continue_on_activation_failure:false,
   install_bootloader:false, systemd_run, nix_args:[]}}` or
   `{NixosRollback:{target_profile, previous_profile, switch_to_configuration,

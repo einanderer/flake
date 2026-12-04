@@ -4,6 +4,7 @@
 #
 # The MCP server drives nh as:
 #     nh os switch|dry-activate .#<host> --elevation-strategy <path of this script>
+#     nh os rollback [-t <gen>] --elevation-strategy <path of this script>
 # nh then invokes THIS script (as the unprivileged user) as
 #     nh-admin-gate env USER=... LOCALE_ARCHIVE=... PATH=... NIX_PATH=...
 #         <NH>/bin/nh __privileged <JSON op>
@@ -24,6 +25,7 @@ JQ=@JQ@/bin/jq
 ENV=@ENV@/bin/env
 READLINK=@READLINK@/bin/readlink
 SUDO=/run/wrappers/bin/sudo
+NH_LINK=/run/current-system/sw/bin/nh
 
 # A store object, /nix/store/<hash>-<name>, without further path components.
 STORE_RE='/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+'
@@ -67,8 +69,10 @@ done
 AUDIT "env keys (${#ASGS[@]}): ${keylist%?}"
 
 # --- validate program -----------------------------------------------------------
-# Accept exactly: <nh store path>/bin/nh __privileged <JSON op>.
-[[ "$prog" =~ ^${STORE_RE}/bin/nh$ ]] || { AUDIT "REJECT: program '$prog' not allowed"; exit 1; }
+# Accept exactly: <nh of the running system> __privileged <JSON op>. nh
+# re-invokes its own store path, which is what the stable link resolves to.
+nh_real=$("$READLINK" -f "$NH_LINK" 2>/dev/null || true)
+[ -n "$nh_real" ] && [ "$prog" = "$nh_real" ] || { AUDIT "REJECT: program '$prog' is not the system nh '$nh_real'"; exit 1; }
 [ "${#ARGS[@]}" -eq 2 ] || { AUDIT "REJECT: nh argv arity ${#ARGS[@]} != 2"; exit 1; }
 [ "${ARGS[0]}" = "__privileged" ] || { AUDIT "REJECT: nh argv[0] '${ARGS[0]}' != '__privileged'"; exit 1; }
 opjson="${ARGS[1]}"
