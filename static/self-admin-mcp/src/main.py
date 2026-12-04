@@ -17,7 +17,8 @@ Tool surface (see docs/mcp-self-admin.md for the full contract):
     os_switch          `nh os switch .#<host>` via elevation strategy = gate
     os_rollback        `nh os rollback [-t GEN]` via elevation strategy = gate
 
-Security model (three independent layers, this is the OUTERMOST one only):
+Security model (three layers; this server implements the first two, the
+gate is the innermost one):
   1. Env allowlist (empty by default):
        NH_ADMIN_FLAKE_DIR   flake directory (cwd for all `nh` calls)
        NH_ADMIN_LOCAL_HOSTS names this box may have to be switchable
@@ -243,7 +244,7 @@ def _t_os_status() -> dict:
     if git["ok"]:
         git_lines = git["stdout"].strip().splitlines()
         branch = git_lines[0] if git_lines else ""
-        result["git_branch"] = branch.removeprefix("## ").split(" ")[0]
+        result["git_branch"] = branch.removeprefix("## ").split(" ")[0].split("...")[0]
         result["git_dirty_files"] = len(git_lines) - 1
     return result
 
@@ -369,6 +370,11 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
         timeout = TIMEOUTS["rollback"]
 
     r = _run(args, timeout)
+    if r.get("error", "").startswith("timed out"):
+        r["error"] += (
+            "; an elevated step may still be running and the outcome is "
+            "unknown — call os_status before anything else"
+        )
     r["class"] = "mutating"
     r["host"] = host
     return r
@@ -391,7 +397,7 @@ def main() -> None:
         description=(
             "Read-only status of the local NixOS flake: current vs latest "
             "system generation, git branch/dirty state, and which "
-            "hosts/mutations this server may perform (allowlists + gate). "
+            "hosts/mutations this server may perform (allowlist + gate). "
             "Call this FIRST in a self-admin task."
         ),
     )
