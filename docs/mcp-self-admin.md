@@ -58,13 +58,13 @@ All config is env-driven; empty defaults make the server read-only.
 | Variable | Meaning | Default |
 | :--- | :--- | :--- |
 | `NH_ADMIN_FLAKE_DIR` | flake dir; `cwd` for every `nh` call | `/home/anderer/flake` |
-| `NH_ADMIN_LOCAL_HOSTS` | hosts switchable **without** `--target-host` (this box) | `""` → no switch possible |
-| `NH_ADMIN_REMOTE_HOSTS` | hosts switchable with `--target-host <host>` | `""` |
+| `NH_ADMIN_LOCAL_HOSTS` | names this box may have to be switchable, separated by commas or whitespace | `""` → no switch possible |
 | `NH_ADMIN_GATE` | gate binary path (stable: `/run/current-system/sw/bin/nh-admin-gate`); mutating tools **refuse** when unset or not executable (no fallback) | `""` → read-only server |
 | `NH_ADMIN_NH_BIN` | the `nh` binary | `/run/current-system/sw/bin/nh` |
 
-Every host argument of every tool is classified against the two allowlists;
-anything else is rejected inside the server before `nh` is ever spawned.
+A host argument must be empty or the local host name, and the local host
+name must be in `NH_ADMIN_LOCAL_HOSTS` (exact match); anything else is
+rejected inside the server before `nh` is ever spawned.
 
 The server starts `nh` with only `USER`, `LOCALE_ARCHIVE`, `PATH`, `NIX_PATH`,
 `HOME` and `TMPDIR` from its own environment. `nh` passes parts of its
@@ -76,14 +76,19 @@ it, so they cannot influence a call made by the server.
 
 | Tool | Class | nh call | Params |
 | :--- | :--- | :--- | :--- |
-| `os_status` | read | `nh os info --elevation-strategy=none` + `git status` | — |
-| `os_generations` | read | `nh os info --elevation-strategy=none` | `limit` (10, max 50) |
+| `os_status` | read | `nh os info --json --elevation-strategy=none` + `git status` | — |
+| `os_generations` | read | `nh os info --json --elevation-strategy=none` | `limit` (10, max 50) |
 | `os_build` | build-only (no activation, no root) | `nh os build .#<host> --elevation-strategy=none` | `hostname` (empty = local) |
 | `os_dryrun` | dry-run (activation preview) | `nh os dry-activate .#<host> --elevation-strategy=none` | `hostname` |
 | `search_packages` | read | `nh search packages <query>` | `query`, `limit` (15, max 50) |
 | `search_options` | read | `nh search options <query>` | `query`, `limit` (15, max 50) |
 | `os_switch` | **mutating** | `nh os switch .#<host> --elevation-strategy <gate>` | `hostname`, `confirm: bool` |
 | `os_rollback` | **mutating** (recovery) | `nh os rollback -t <GEN> --elevation-strategy <gate>` | `hostname`, `generation` (0 = previous), `confirm: bool` |
+
+`os_status` reports `current_system_generation` (running), `boot_generation`
+(boot default) and `latest_generation`. `os_generations` returns
+`running_generation`, `boot_generation` and the newest `limit` entries as a
+list.
 
 Server-side timeouts: `os_status` 30 s, `os_generations` 60 s, search 120 s,
 `os_dryrun` 15 min, `os_rollback` 10 min, `os_switch` 30 min, `os_build`
@@ -98,20 +103,13 @@ activation preview (`switch -n` would only build).
 
 ## Remote operation
 
-`NH_ADMIN_REMOTE_HOSTS` is empty and stays empty. Remote hosts are deployed
-by a human with a TTY; the procedure is in `docs/deployment.md`.
-
-The server still contains a remote branch (`--target-host <host>`, with the
-target's `/run/current-system/sw/bin/nh-admin-gate` as elevation strategy).
-It does not work with `nh` 4.5.x: for a remote target `nh` accepts only
-`sudo`, `doas` or `run0` as elevation program and aborts on any other path
-("Unknown elevation program … does not support stdin password input for
-remote deployment"). The fallback strategy `auto` makes `nh` ask for the
-remote `sudo` password on a terminal, which a stdio server does not have.
+The server handles the local host only; it has no `--target-host` path.
+Remote hosts are deployed by a human with a TTY; the procedure is in
+`docs/deployment.md`.
 
 ## Security model (three layers)
 
-1. **Env allowlists** (empty by default) — host validation in the server;
+1. **Env allowlist** (empty by default) — host validation in the server;
    nothing else reaches `nh`.
 2. **`confirm: true`** — model-visible second ring on mutating tools.
 3. **OS-level gate** (`nh-admin-gate`) — the outermost layer; see below.
@@ -165,5 +163,4 @@ Every rejection exits 1 **before** the `sudo` re-exec.
   `rollback` is the recovery path that IS exposed.
 - `nh home *` — this flake has no standalone `homeConfigurations` (home
   manager lives inside the OS config); `nh home switch` would be a no-op.
-- Any remote target: `NH_ADMIN_REMOTE_HOSTS` is empty in this deployment
-  — see the "Remote operation" section above.
+- Any remote target — see the "Remote operation" section above.

@@ -4,8 +4,8 @@ flake through `nh` (nix-community/nh, replaces `nixos-rebuild` for this repo).
 Tool surface (see docs/mcp-self-admin.md for the full contract):
 
   read:
-    os_status          current vs latest generation, git state, hosts, gate
-    os_generations     `nh os info` (system generations)
+    os_status          running, boot and latest generation, git state, gate
+    os_generations     `nh os info --json` (newest system generations)
     search_packages    `nh search packages`  (read-only registry search)
     search_options     `nh search options`   (read-only option search)
   build-only (no activation, no boot entry, no root):
@@ -18,11 +18,12 @@ Tool surface (see docs/mcp-self-admin.md for the full contract):
     os_rollback        `nh os rollback [-t GEN]` via elevation strategy = gate
 
 Security model (three independent layers, this is the OUTERMOST one only):
-  1. Env allowlists (empty by default):
+  1. Env allowlist (empty by default):
        NH_ADMIN_FLAKE_DIR   flake directory (cwd for all `nh` calls)
-       NH_ADMIN_LOCAL_HOSTS hosts switchable WITHOUT --target-host (this box)
-       NH_ADMIN_REMOTE_HOSTS hosts switchable WITH --target-host <host>
-     Every host argument is validated against these; nothing else reaches nh.
+       NH_ADMIN_LOCAL_HOSTS names this box may have to be switchable
+                            (separated by commas or whitespace)
+     A host argument must be the local host name and be in that list;
+     nothing else reaches nh.
   2. `confirm: true` is mandatory on mutating tools (model-visible 2nd ring).
   3. OS-level: mutating runs only through an elevation strategy that is the
      gate binary named by `NH_ADMIN_GATE` (sudoers NOPASSWD rule on its stable
@@ -32,12 +33,14 @@ Security model (three independent layers, this is the OUTERMOST one only):
 Deliberately NOT exposed: `nh clean *` (destructive store cleanup),
 `nh os boot`, `nh os test`, `nh home *` (this flake has no standalone
 homeConfigurations — home manager lives inside the OS config), and any
-remote target not in NH_ADMIN_REMOTE_HOSTS.
+remote target (humans deploy remote hosts, see docs/deployment.md).
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -48,15 +51,13 @@ import time
 # ---------------------------------------------------------------------------
 
 FLAKE_DIR = os.environ.get("NH_ADMIN_FLAKE_DIR", "/home/anderer/flake")
-LOCAL_HOSTS = os.environ.get("NH_ADMIN_LOCAL_HOSTS", "")
-REMOTE_HOSTS = os.environ.get("NH_ADMIN_REMOTE_HOSTS", "")
+LOCAL_HOSTS = frozenset(
+    h for h in re.split(r"[,\s]+", os.environ.get("NH_ADMIN_LOCAL_HOSTS", "")) if h
+)
+LOCAL_HOSTS_TEXT = ", ".join(sorted(LOCAL_HOSTS))
 GATE = os.environ.get("NH_ADMIN_GATE", "")
 
 NH_BIN = os.environ.get("NH_ADMIN_NH_BIN", "/run/current-system/sw/bin/nh")
-
-# Remote gate paths learned on demand, cached for process life
-# (see _probe_remote_gate).
-_REMOTE_GATE_PATHS = {}
 
 # Env hygiene for the launched `nh`:
 #   `nh` FORWARDS parts of its own process env into the
@@ -91,6 +92,7 @@ def _nh_env() -> dict[str, str]:
 
 
 OUT_LIMIT = 12000  # truncate tool output so agent context stays usable
+JSON_LIMIT = 1_000_000  # `nh os info --json` must arrive whole to be parsed
 
 TIMEOUTS = {
     "info": 60,
@@ -119,62 +121,29 @@ def _log_err(msg: str) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _probe_remote_gate(host: str) -> str:
-    """Probe the remote for /run/current-system/sw/bin/nh-admin-gate.
-
-    The gate ships in the machine's system closure via the
-    `anderer.security.nhAdminGate` module (default true). The path is
-    the same well-known string on every host; the probe is a single
-    `test -x` over ssh (BatchMode, 10s cap). Any failure (host down,
-    gate not deployed) yields "" and the caller falls back to
-    `auto` elevation (bootstrap mode). Caches per process life.
-
-    Not usable with nh 4.5.x: for a remote target nh accepts only sudo,
-    doas or run0 as elevation program and aborts on a gate path.
-    NH_ADMIN_REMOTE_HOSTS stays empty (docs/mcp-self-admin.md,
-    "Remote operation").
-    """
-    if host in _REMOTE_GATE_PATHS:
-        return _REMOTE_GATE_PATHS[host]
-    path = ""
-    try:
-        r = _run(
-            ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
-             host, "test -x /run/current-system/sw/bin/nh-admin-gate"],
-            15,
+def _check_host(host: str) -> str | None:
+    """Error text unless `host` (empty = this box) is the local host and that
+    name is in NH_ADMIN_LOCAL_HOSTS."""
+    local = _default_host()
+    if host and host != local:
+        return (
+            f"host {host!r} is not this host ({local!r}); this server only "
+            "handles the local host"
         )
-        if r.get("ok"):
-            path = "/run/current-system/sw/bin/nh-admin-gate"
-        else:
-            _log_err(f"remote {host!r}: gate probe failed "
-                     f"(rc={r.get('rc')}, {r.get('stderr', '').strip()[:200]})")
-    except OSError as e:
-        _log_err(f"remote {host!r}: gate probe error: {e}")
-    _REMOTE_GATE_PATHS[host] = path
-    return path
-
-
-def _classify_host(host: str) -> tuple[str | None, str | None]:
-    """Return (kind, error). kind in {"local", "remote", None}."""
-    if not host:
-        host = _default_host()
-    if host == _default_host():
-        if host in LOCAL_HOSTS:
-            return "local", None
-        return None, (
-            f"local host {host!r} not in NH_ADMIN_LOCAL_HOSTS {LOCAL_HOSTS!r}; "
-            "reconfigure the server env before switching"
+    if local not in LOCAL_HOSTS:
+        return (
+            f"local host {local!r} not in NH_ADMIN_LOCAL_HOSTS "
+            f"{LOCAL_HOSTS_TEXT!r}; reconfigure the server env before switching"
         )
-    if host in REMOTE_HOSTS:
-        return "remote", None
-    return None, (
-        f"host {host!r} not allowed. local allowlist={LOCAL_HOSTS!r} "
-        f"remote allowlist={REMOTE_HOSTS!r} (env NH_ADMIN_LOCAL_HOSTS / "
-        "NH_ADMIN_REMOTE_HOSTS)"
-    )
+    return None
 
 
-def _run(args: list[str], timeout: int, cwd: str | None = None) -> dict:
+def _run(
+    args: list[str],
+    timeout: int,
+    cwd: str | None = None,
+    out_limit: int = OUT_LIMIT,
+) -> dict:
     """Run a command; return a result envelope (never raises)."""
     started = time.monotonic()
     try:
@@ -206,10 +175,10 @@ def _run(args: list[str], timeout: int, cwd: str | None = None) -> dict:
         "rc": rc,
         "ok": rc == 0,
         "duration_s": round(duration, 2),
-        "stdout": stdout[:OUT_LIMIT],
-        "stderr": stderr[:OUT_LIMIT],
+        "stdout": stdout[:out_limit],
+        "stderr": stderr[:out_limit],
     }
-    if len(stdout) > OUT_LIMIT or len(stderr) > OUT_LIMIT:
+    if len(stdout) > out_limit or len(stderr) > out_limit:
         out["truncated"] = True
     return out
 
@@ -219,44 +188,50 @@ def _run(args: list[str], timeout: int, cwd: str | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _os_info(timeout: int) -> tuple[dict | None, dict]:
+    """`nh os info --json`: (generations newest first + running/boot numbers,
+    run envelope). The first element is None when the call or the parse
+    failed; the envelope then carries the error."""
+    r = _run(
+        [NH_BIN, "os", "info", "--json", "--elevation-strategy=none"],
+        timeout,
+        out_limit=JSON_LIMIT,
+    )
+    if not r["ok"]:
+        return None, r
+    try:
+        doc = json.loads(r["stdout"])
+        info = {
+            "running": doc["runningGeneration"],
+            "boot": doc["bootGeneration"],
+            "generations": sorted(
+                doc["generations"], key=lambda g: g["number"], reverse=True
+            ),
+        }
+    except (ValueError, KeyError, TypeError) as e:
+        r["ok"] = False
+        r["error"] = f"cannot parse `nh os info --json`: {e!r}"
+        return None, r
+    return info, r
+
+
 def _t_os_status() -> dict:
-    """Read: current vs latest system generation + repo state + gate state."""
+    """Read: running, boot and latest generation + repo state + gate state."""
     result = {
         "host": _default_host(),
         "flake_dir": FLAKE_DIR,
-        "local_allowlist": LOCAL_HOSTS,
-        "remote_allowlist": REMOTE_HOSTS,
+        "local_allowlist": LOCAL_HOSTS_TEXT,
         "gate": GATE or "(unset — mutating tools disabled)",
         "gate_ok": bool(GATE) and os.access(GATE, os.X_OK),
     }
-    info = _run(
-        [NH_BIN, "os", "info", "--elevation-strategy=none"],
-        TIMEOUTS["status"],
-    )
-    if info["ok"]:
-        lines = info["stdout"].strip().splitlines()
-        # `nh os info` prints a TWO-line header (a "NixOS <version>" banner on
-        # line 1 + a "Generation No …" column header on line 2) and then one
-        # row per generation, sorted newest-first. Only rows whose first field
-        # is a digit are data, so scan all of them instead of assuming a
-        # single header line (the old `lines[1:]` assumed one header, which
-        # left rows[0] on the column header and yielded current=None).
-        # The running-generation marker is version-dependent: nh prints
-        # a different marker per release ("N (current)" vs "N (running, boot)")
-        # — match the token prefix, not the exact string, so a nh update can't
-        # silently break current_generation again.
-        gens = []
-        current = None
-        for ln in lines:
-            parts = ln.split()
-            if len(parts) >= 2 and parts[0].isdigit():
-                gens.append(int(parts[0]))
-                if parts[1].startswith("(current") or parts[1].startswith("(running"):
-                    current = int(parts[0])
-        result["current_system_generation"] = current
-        result["latest_generation"] = max(gens) if gens else None
+    info, r = _os_info(TIMEOUTS["status"])
+    if info is not None:
+        gens = info["generations"]
+        result["current_system_generation"] = info["running"]
+        result["boot_generation"] = info["boot"]
+        result["latest_generation"] = gens[0]["number"] if gens else None
     else:
-        result["generation_error"] = info["stderr"][:500]
+        result["generation_error"] = (r.get("error") or r.get("stderr", ""))[:500]
     git = _run(
         [
             "git",
@@ -277,26 +252,25 @@ def _t_os_status() -> dict:
 
 
 def _t_os_generations(limit: int = 10) -> dict:
-    """Read: system generations (`nh os info`)."""
+    """Read: the newest `limit` system generations (`nh os info --json`)."""
     limit = max(1, min(int(limit or 10), 50))
-    args = [NH_BIN, "os", "info", "--elevation-strategy=none"]
-    r = _run(args, TIMEOUTS["info"])
-    if r["ok"]:
-        lines = r["stdout"].splitlines()
-        head, rows = (lines[0] if lines else ""), lines[1:]
-        r["stdout"] = "\n".join([head, *rows[:limit]])
+    info, r = _os_info(TIMEOUTS["info"])
+    if info is None:
+        return r
+    del r["stdout"]
+    r["running_generation"] = info["running"]
+    r["boot_generation"] = info["boot"]
+    r["generations"] = info["generations"][:limit]
     return r
 
 
 def _t_os_build(hostname: str = "") -> dict:
     """Build-only: compiles the system derivation, touches nothing (no root)."""
-    kind, err = _classify_host(hostname)
+    err = _check_host(hostname)
     if err:
         return {"ok": False, "error": err}
     host = hostname or _default_host()
     args = [NH_BIN, "os", "build", f".#{host}", "--elevation-strategy=none"]
-    if kind == "remote":
-        args += ["--target-host", host]
     r = _run(args, TIMEOUTS["build"])
     r["class"] = "build-only"
     return r
@@ -308,7 +282,7 @@ def _t_os_dryrun(hostname: str = "") -> dict:
     default. Runs without elevation (strategy `none`); verified against
     nh 4.5.0 on the local host.
     """
-    kind, err = _classify_host(hostname)
+    err = _check_host(hostname)
     if err:
         return {"ok": False, "error": err}
     host = hostname or _default_host()
@@ -319,8 +293,6 @@ def _t_os_dryrun(hostname: str = "") -> dict:
         f".#{host}",
         "--elevation-strategy=none",
     ]
-    if kind == "remote":
-        args += ["--target-host", host]
     r = _run(args, TIMEOUTS["dry"])
     r["class"] = "dry-run"
     return r
@@ -356,7 +328,7 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
       - confirm=True
       - NH_ADMIN_GATE set + executable (else refusal, do NOT fall back)
     """
-    kind, err = _classify_host(hostname)
+    err = _check_host(hostname)
     if err:
         return {"ok": False, "error": err}
     host = hostname or _default_host()
@@ -379,28 +351,8 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
     if i_generation < 0:
         return {"ok": False, "error": "generation must be >= 0"}
 
-    # Elevation strategy:
-    #   local  -> NH_ADMIN_GATE (hard requirement, no fallback, see above).
-    #   remote -> the remote's /run/current-system/sw/bin/nh-admin-gate
-    #             (identical binary, NOPASSWD sudoers rule installed by
-    #             the same `anderer.security.nhAdminGate` module). The
-    #             gate re-validates argv + nixos-system-<that host>
-    #             and re-execs via sudo -n. NOT usable with nh 4.5.x:
-    #             for a remote target nh accepts only sudo, doas or run0
-    #             and aborts on a gate path; with `auto` it asks for the
-    #             remote sudo password on a terminal. Kept unreachable by
-    #             an empty NH_ADMIN_REMOTE_HOSTS (docs/mcp-self-admin.md).
-    if kind == "remote":
-        remote_gate = _probe_remote_gate(host)
-        if remote_gate:
-            elevation = remote_gate
-        else:
-            elevation = "auto"
-            _log_err(f"remote {host!r}: gate absent, using auto "
-                     f"elevation (bootstrap mode)")
-    else:
-        elevation = GATE
-    common = ["--elevation-strategy", elevation]
+    # The gate is the only elevation strategy; there is no fallback.
+    common = ["--elevation-strategy", GATE]
     if mode == "switch":
         args = [NH_BIN, "os", "switch", f".#{host}", *common]
         timeout = TIMEOUTS["switch"]
@@ -409,8 +361,6 @@ def _os_mutate(mode: str, hostname: str, confirm: bool, generation: int = 0) -> 
             common = common + ["-t", str(i_generation)]
         args = [NH_BIN, "os", "rollback", *common]
         timeout = TIMEOUTS["rollback"]
-    if kind == "remote":
-        args += ["--target-host", host]
 
     r = _run(args, timeout)
     r["class"] = "mutating"

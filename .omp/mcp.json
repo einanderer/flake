@@ -8,7 +8,6 @@
 			"env": {
 				"NH_ADMIN_FLAKE_DIR": "/home/anderer/flake",
 				"NH_ADMIN_LOCAL_HOSTS": "amateur",
-				"NH_ADMIN_REMOTE_HOSTS": "",
 				"NH_ADMIN_GATE": "/run/current-system/sw/bin/nh-admin-gate"
 			}
 		}
