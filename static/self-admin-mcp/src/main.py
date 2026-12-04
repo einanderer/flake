@@ -60,28 +60,20 @@ GATE = os.environ.get("NH_ADMIN_GATE", "")
 NH_BIN = os.environ.get("NH_ADMIN_NH_BIN", "/run/current-system/sw/bin/nh")
 
 # Env hygiene for the launched `nh`:
-#   `nh` FORWARDS parts of its own process env into the
-#   elevation-strategy argv (nh os dry-activate/switch/rollback). The gate validates
-#   every KEY=val in that argv against a strict allowlist — see
-#   nh-admin-gate.sh (env-key allowlist). Any key OUTSIDE
-#   that allowlist makes the gate REJECT the whole invocation (fail-closed,
-#   correct behavior).
-#   This module is driven by the agent harness and inherits
-#   NH_ADMIN_*, PWD, USER,
-#   SHELL, TERM, SHLVL, XDG_*, HOME, PATH, NIX_PATH (…). If we launched `nh`
-#   with the full env, the gate would see NH_ADMIN_*, PWD, TERM, … and
-#   reject (T2c attempt #1: REJECT: disallowed env key 'NH_ADMIN_LOCAL_HOSTS').
-#   Hand `nh` ONLY the gate-allowlisted keys. The resulting env is a SUBSET of
-#   the allowlist, so whatever nh forwards is already inside it. This keeps
-#   the gate's own fail-closed allowlist as the single source of truth — we
-#   don't loosen it, we just make our nh clean.
+#   `nh` forwards parts of its own process env in the elevation-strategy argv
+#   (USER, a fixed list of Nix variables and every NH_* key). The gate
+#   rejects the whole call on any key other than USER, LOCALE_ARCHIVE, PATH
+#   and NIX_PATH (fail-closed; see nh-admin-gate.sh).
+#   This process inherits NH_ADMIN_*, PWD, SHELL, TERM, XDG_* (…) from the
+#   agent harness, so `nh` gets only the keys below. HOME and TMPDIR are for
+#   the unprivileged `nh` itself; it does not forward them when elevating.
 _NH_ENV_KEYS: tuple[str, ...] = (
     "USER", "LOCALE_ARCHIVE", "PATH", "NIX_PATH", "HOME", "TMPDIR",
 )
 
 
 def _nh_env() -> dict[str, str]:
-    """Curated env for the launched `nh`: exactly the gate-allowlisted keys.
+    """Curated env for the launched `nh`: only the keys in _NH_ENV_KEYS.
 
     Any other key (NH_ADMIN_*, PWD, SHELL, TERM, SHLVL, XDG_*, …) is stripped.
     The values come from THIS process (the MCP server), so we see what nh

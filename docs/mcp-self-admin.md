@@ -69,9 +69,10 @@ rejected inside the server before `nh` is ever spawned.
 
 The server starts `nh` with only `USER`, `LOCALE_ARCHIVE`, `PATH`, `NIX_PATH`,
 `HOME` and `TMPDIR` from its own environment. `nh` passes parts of its
-environment on in the gate's argv, and the gate rejects every key outside
-that list. `NH_FLAKE`, `NH_OS_FLAKE` and `NH_ELEVATION_STRATEGY` are not in
-it, so they cannot influence a call made by the server.
+environment on in the gate's argv (never `HOME` or `TMPDIR`), and the gate
+rejects every key other than `USER`, `LOCALE_ARCHIVE`, `PATH` and `NIX_PATH`.
+`NH_FLAKE`, `NH_OS_FLAKE` and `NH_ELEVATION_STRATEGY` never reach `nh`, so
+they cannot influence a call made by the server.
 
 ## Tool surface
 
@@ -152,11 +153,14 @@ Remote hosts are deployed by a human with a TTY; the procedure is in
   `previous_profile` must be absent or one too) — and then
   checks the derivation name: `nix derivation show` on the system path must
   yield a derivation named `nixos-system-<this host>-*`.
-- Runtime: the env-prefix argv before the program is re-validated
-  (allowlist `USER|LOCALE_ARCHIVE|PATH|NIX_PATH|HOME|TMPDIR`); the gate
-  re-executes itself via `sudo -n` (non-interactive; no fallback to a
-  non-elevated run, which is also the server's policy) and, as root, execs
-  the validated command byte-exact.
+- Runtime: the env-prefix argv before the program is re-validated by key
+  (allowlist `USER|LOCALE_ARCHIVE|PATH|NIX_PATH`); the gate re-executes
+  itself via `sudo -n` (non-interactive; no fallback to a non-elevated run,
+  which is also the server's policy). As root it drops the caller's env
+  values and execs the validated `nh` command under `env -i` with a fixed
+  `PATH=/run/current-system/sw/bin`, the system `LOCALE_ARCHIVE`,
+  `HOME=/root` and `USER=root`; `nh` resolves `systemd-run`, `nix` and `ln`
+  through `PATH`.
 
 Every rejection exits 1 **before** the `sudo` re-exec.
 

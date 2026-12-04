@@ -15,9 +15,10 @@
 # name of the system derivation (`nixos-system-<this host>-*`). It then
 # re-executes itself via `sudo -n` (the NOPASSWD sudoers rule names the stable
 # path /run/current-system/sw/bin/nh-admin-gate) and, as root, execs the
-# command exactly.
+# command in a fixed environment: the caller's env values are dropped.
 #
-# Nothing in here is looked up through PATH: the caller controls it.
+# Nothing is looked up through the caller's PATH: this script uses store
+# paths, and nh gets a fixed PATH as root.
 set -euo pipefail
 
 NIX=@NIX@/bin/nix
@@ -61,7 +62,7 @@ keylist=""
 for a in "${ASGS[@]}"; do
   k="${a%%=*}"
   case "$k" in
-    USER|LOCALE_ARCHIVE|PATH|NIX_PATH|HOME|TMPDIR) : ;;
+    USER|LOCALE_ARCHIVE|PATH|NIX_PATH) : ;;
     *) AUDIT "REJECT: disallowed env key '$k'"; exit 1 ;;
   esac
   keylist="${keylist}${k},"
@@ -145,5 +146,11 @@ if [ "$EUID" -ne 0 ]; then
   exec "$SUDO" -n "$0" env "$@"
 fi
 
-# --- run as root: exec the validated command exactly ------------------------------
-exec "$ENV" ${ASGS[@]+"${ASGS[@]}"} "$prog" ${ARGS[@]+"${ARGS[@]}"}
+# --- run as root: exec the validated command in a fixed environment ---------------
+# The caller's values are dropped. nh resolves systemd-run, nix and ln through
+# PATH as root, so PATH must not come from the caller.
+exec "$ENV" -i \
+  PATH=/run/current-system/sw/bin \
+  LOCALE_ARCHIVE=/run/current-system/sw/lib/locale/locale-archive \
+  HOME=/root USER=root \
+  "$prog" "${ARGS[@]}"
