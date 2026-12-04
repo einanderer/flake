@@ -22,9 +22,9 @@
   };
 
   config = lib.mkIf (config.anderer.security.nhAdminGate.enable) {
-    # The gate must be a systemClosure member so the stable
+    # The gate must be part of the system closure so the stable
     # /run/current-system/sw/bin/nh-admin-gate path survives both boots and
-    # nix-collect-gc-candidates — a volatile store path would leave the
+    # nix-collect-garbage — a volatile store path would leave the
     # passwordless self-admin route broken after GC.
     environment.systemPackages = [ packages.nh-admin-gate ];
     security.sudo-rs.extraRules = [

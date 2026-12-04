@@ -15,7 +15,7 @@ stdenv.mkDerivation {
   # `mcpPkg`'s `bin/.mcp-wrapped` is the python bootstrap whose `shebang +
   # coding + addsitedir` lines the wrapper below mirrors, so the generated
   # wrapper is a valid python shebang script that finds every mcp+dep
-  # site-packages without a venv (same pattern as the old whisper-mcp rule).
+  # site-packages without a venv.
   buildInputs = [ mcpPkg ];
 
   installPhase = ''
