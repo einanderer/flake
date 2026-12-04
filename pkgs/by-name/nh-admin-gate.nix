@@ -1,7 +1,6 @@
 {
   bash,
   lib,
-  nh,
   nix,
   jq,
   coreutils,
@@ -12,8 +11,7 @@
 # static/self-admin-gate/nh-admin-gate.sh (plain shell, so no nix-string
 # escaping games); this rule only injects the store paths for bash/nix/
 # jq/coreutils via the @TOKEN@ substitution and puts the script at bin/.
-# The script contains no @NH@ token: it accepts any /nix/store/*/bin/nh,
-# so the @NH@ expression below replaces nothing.
+# The script accepts any nh store path, so nh is not an input here.
 stdenv.mkDerivation {
   pname = "nh-admin-gate";
   version = "1";
@@ -26,9 +24,8 @@ stdenv.mkDerivation {
     set -e
     mkdir -p $out/bin
     sed -e "s|@BASH@|${bash}|" \
-        -e "s|@NH@|${nh}|" \
         -e "s|@NIX@|${nix}|" \
-        -e "s|@LN@|${coreutils}|" \
+        -e "s|@READLINK@|${coreutils}|" \
         -e "s|@JQ@|${jq}|" \
         -e "s|@ENV@|${coreutils}|" \
         "$src/nh-admin-gate.sh" > "$out/bin/nh-admin-gate"

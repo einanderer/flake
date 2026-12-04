@@ -6,32 +6,30 @@
 #     nh os switch .#<host> --elevation-strategy <path of this script>
 # nh then invokes THIS script (as the unprivileged user) as
 #     nh-admin-gate env USER=... LOCALE_ARCHIVE=... PATH=... NIX_PATH=...
-#         <PROGRAM> <args...>
-# where <PROGRAM> is one of:
-#   <NH>/bin/nh    (any /nix/store/*/bin/nh) — exactly
-#         `__privileged <JSON op>` with <JSON op> =
-#         {"log_level":...,"op":{"<op>":{...}}}, <op> in
-#         {NixosActivate, NixosRollback}. The JSON names the system
-#         derivation / profiles to activate; validated per op below.
-#   <SYSTEM>/bin/switch-to-configuration   (sub: test|switch|dry-activate|activate|rollback|boot)
-#   nix    (bare; resolved to /bin/nix via $NIX)   — exactly `build --no-link --profile <path> <drv-output>`, <path>=/nix/var/nix/profiles/system, <drv-output> is the nixos-system drv built for this host (driven by `nix derivation show`).
-#   ln     (bare; resolved to $LN, coreutils) — exactly `-sfn <src> /nix/var/nix/profiles/system`, <src> must match /nix/var/nix/profiles/system-*.
+#         <NH>/bin/nh __privileged <JSON op>
+# with <JSON op> = {"log_level":...,"op":{"<op>":{...}}} and <op> in
+# {NixosActivate, NixosRollback}. Nothing else is accepted.
 #
-# Every accepted form except `ln` checks its target with
-# `nix derivation show`: the derivation must be named
-# `nixos-system-<this host>-*`. The gate audits + validates, then re-executes
-# itself via `sudo -n` (the NOPASSWD sudoers rule names the stable path
-# /run/current-system/sw/bin/nh-admin-gate) and, as root, execs the command
-# exactly.
+# The gate checks the env keys, the nh path, every field of the op and the
+# name of the system derivation (`nixos-system-<this host>-*`). It then
+# re-executes itself via `sudo -n` (the NOPASSWD sudoers rule names the stable
+# path /run/current-system/sw/bin/nh-admin-gate) and, as root, execs the
+# command exactly.
+#
+# Nothing in here is looked up through PATH: the caller controls it.
 set -euo pipefail
 
 NIX=@NIX@/bin/nix
-LN=@LN@/bin/ln
 JQ=@JQ@/bin/jq
 ENV=@ENV@/bin/env
+READLINK=@READLINK@/bin/readlink
 SUDO=/run/wrappers/bin/sudo
 
-HOST="$(hostname)"
+# A store object, /nix/store/<hash>-<name>, without further path components.
+STORE_RE='/nix/store/[0-9a-z]{32}-[A-Za-z0-9+._?=-]+'
+PROFILE_RE='^/nix/var/nix/profiles/system-[0-9]+-link$'
+
+read -r HOST </proc/sys/kernel/hostname
 AUDIT() { printf '[nh-admin-gate] %s\n' "$*" >&2; }
 
 [ "$#" -ge 3 ] || { AUDIT "REJECT: too few arguments"; exit 1; }
@@ -69,129 +67,64 @@ done
 AUDIT "env keys (${#ASGS[@]}): ${keylist%?}"
 
 # --- validate program -----------------------------------------------------------
-# Accept exactly: <SYSTEM>/bin/switch-to-configuration, bare `nix`, bare
-# `ln`, or an nh store path (/nix/store/*/bin/nh __privileged <JSON op>,
-# the current elevation contract). All forms except `ln` end in a
-# `nix derivation show` name check against `nixos-system-<this host>-*`
-# (see below / in-branch).
-drvskip=0
-case "$prog" in
-  /nix/store/*/bin/switch-to-configuration) : ;;
-  nix) prog="$NIX" ;;
-  ln)  prog="$LN" ;;
-  /nix/store/*/bin/nh)
-    # New nh elevation contract: nh re-invokes ITS OWN store
-    # path with `__privileged <JSON op>`. Validate the op JSON field by
-    # field; the op is the only description of what gets activated.
-    [ "${#ARGS[@]}" -eq 2 ] || { AUDIT "REJECT: nh argv arity ${#ARGS[@]} != 2"; exit 1; }
-    [ "${ARGS[0]}" = "__privileged" ] || { AUDIT "REJECT: nh argv[0] '${ARGS[0]}' != '__privileged'"; exit 1; }
-    opjson="${ARGS[1]}"
-    jget() { printf '%s' "$opjson" | "$JQ" -r "$1" 2>/dev/null || true; }
-    opname=$(jget '(.op | keys | .[0]) // empty')
-    case "$opname" in
-      NixosActivate)
-        [ "$(jget '.op.NixosActivate.action // empty')" = "Switch" ] || { AUDIT "REJECT: NixosActivate action != 'Switch'"; exit 1; }
-        [ "$(jget '.op.NixosActivate.install_bootloader')" = "false" ] || { AUDIT "REJECT: install_bootloader must be false"; exit 1; }
-        [ "$(jget '.op.NixosActivate.continue_on_activation_failure')" = "false" ] || { AUDIT "REJECT: continue_on_activation_failure must be false"; exit 1; }
-        [ "$(jget '.op.NixosActivate.nix_args | length // 0')" -eq 0 ] || { AUDIT "REJECT: NixosActivate nix_args must be empty"; exit 1; }
-        system=$(jget '.op.NixosActivate.system // empty')
-        s2c=$(jget '.op.NixosActivate.switch_to_configuration // empty')
-        [ -n "$system" ] && [ -n "$s2c" ] || { AUDIT "REJECT: NixosActivate missing system/switch_to_configuration"; exit 1; }
-        [ "$s2c" = "$system/bin/switch-to-configuration" ] || { AUDIT "REJECT: s2c '${s2c}' != '<system>/bin/switch-to-configuration'"; exit 1; }
-        drvkey=$("$NIX" derivation show "$system" 2>/dev/null | "$JQ" -r '(.derivations | keys | .[0]) // empty' 2>/dev/null || true)
-        drv="/nix/store/${drvkey}"
-        case "$drv" in
-          /nix/store/*-nixos-system-"$HOST"-*) AUDIT "drv ok: $drv" ;;
-          *) AUDIT "REJECT: '$system' is not a nixos-system-$HOST derivation (drv='$drv')"; exit 1 ;;
-        esac
-        AUDIT "nh NixosActivate ok: action=Switch systemd_run=$(jget '.op.NixosActivate.systemd_run // empty')"
-        ;;
-      NixosRollback)
-        tp=$(jget '.op.NixosRollback.target_profile // empty')
-        s2c=$(jget '.op.NixosRollback.switch_to_configuration // empty')
-        case "$tp" in
-          /nix/var/nix/profiles/system-[0-9]*-link) : ;;
-          *) AUDIT "REJECT: target_profile '$tp' is not a system-<gen>-link profile"; exit 1 ;;
-        esac
-        [ -L "$tp" ] || { AUDIT "REJECT: target_profile '$tp' does not exist"; exit 1; }
-        tpr=$(readlink "$tp")
-        [ -n "$tpr" ] || { AUDIT "REJECT: target_profile '$tp' does not resolve"; exit 1; }
-        [ "$s2c" = "$tp/bin/switch-to-configuration" ] || { AUDIT "REJECT: s2c '${s2c}' != '<target_profile>/bin/switch-to-configuration'"; exit 1; }
-        drvkey=$("$NIX" derivation show "$tpr" 2>/dev/null | "$JQ" -r '(.derivations | keys | .[0]) // empty' 2>/dev/null || true)
-        drv="/nix/store/${drvkey}"
-        case "$drv" in
-          /nix/store/*-nixos-system-"$HOST"-*) AUDIT "rollback drv ok: $drv" ;;
-          *) AUDIT "REJECT: rollback target '$tpr' is not a nixos-system-$HOST derivation (drv='$drv')"; exit 1 ;;
-        esac
-        AUDIT "nh NixosRollback ok: target=$tp"
-        ;;
-      *) AUDIT "REJECT: unknown nh op '${opname}'"; exit 1 ;;
-    esac
-    drvskip=1
+# Accept exactly: <nh store path>/bin/nh __privileged <JSON op>.
+[[ "$prog" =~ ^${STORE_RE}/bin/nh$ ]] || { AUDIT "REJECT: program '$prog' not allowed"; exit 1; }
+[ "${#ARGS[@]}" -eq 2 ] || { AUDIT "REJECT: nh argv arity ${#ARGS[@]} != 2"; exit 1; }
+[ "${ARGS[0]}" = "__privileged" ] || { AUDIT "REJECT: nh argv[0] '${ARGS[0]}' != '__privileged'"; exit 1; }
+opjson="${ARGS[1]}"
+jget() { printf '%s' "$opjson" | "$JQ" -r "$1" 2>/dev/null || true; }
+
+# The store path must belong to a derivation named `nixos-system-<this host>-*`
+# (a name check). `nix derivation show <path>` answers
+# {"derivations":{"<drv-basename>.drv":{...}}} — take that key and re-assemble
+# the full drv store path.
+check_system_drv() {
+  local drvkey drv
+  drvkey=$("$NIX" derivation show "$1" 2>/dev/null | "$JQ" -r '(.derivations | keys | .[0]) // empty' 2>/dev/null || true)
+  drv="/nix/store/${drvkey}"
+  case "$drv" in
+    /nix/store/*-nixos-system-"$HOST"-*) AUDIT "drv ok: $drv" ;;
+    *) AUDIT "REJECT: '$1' is not a nixos-system-$HOST derivation (drv='$drv')"; exit 1 ;;
+  esac
+}
+
+# --- validate the op field by field ---------------------------------------------
+# The op is the only description of what gets activated.
+opname=$(jget '(.op | keys | .[0]) // empty')
+case "$opname" in
+  NixosActivate)
+    [ "$(jget '.op.NixosActivate.action // empty')" = "Switch" ] || { AUDIT "REJECT: NixosActivate action != 'Switch'"; exit 1; }
+    [ "$(jget '.op.NixosActivate.install_bootloader')" = "false" ] || { AUDIT "REJECT: install_bootloader must be false"; exit 1; }
+    [ "$(jget '.op.NixosActivate.continue_on_activation_failure')" = "false" ] || { AUDIT "REJECT: continue_on_activation_failure must be false"; exit 1; }
+    [ "$(jget '.op.NixosActivate.nix_args | length // 0')" -eq 0 ] || { AUDIT "REJECT: NixosActivate nix_args must be empty"; exit 1; }
+    system=$(jget '.op.NixosActivate.system // empty')
+    s2c=$(jget '.op.NixosActivate.switch_to_configuration // empty')
+    [ -n "$system" ] && [ -n "$s2c" ] || { AUDIT "REJECT: NixosActivate missing system/switch_to_configuration"; exit 1; }
+    [[ "$system" =~ ^${STORE_RE}$ ]] || { AUDIT "REJECT: system '$system' is not a store path"; exit 1; }
+    [ "$s2c" = "$system/bin/switch-to-configuration" ] || { AUDIT "REJECT: s2c '${s2c}' != '<system>/bin/switch-to-configuration'"; exit 1; }
+    check_system_drv "$system"
+    AUDIT "nh NixosActivate ok: action=Switch systemd_run=$(jget '.op.NixosActivate.systemd_run // empty')"
     ;;
-  *) AUDIT "REJECT: program '$prog' not allowed"; exit 1 ;;
+  NixosRollback)
+    tp=$(jget '.op.NixosRollback.target_profile // empty')
+    pp=$(jget '.op.NixosRollback.previous_profile // empty')
+    s2c=$(jget '.op.NixosRollback.switch_to_configuration // empty')
+    [[ "$tp" =~ $PROFILE_RE ]] || { AUDIT "REJECT: target_profile '$tp' is not a system-<gen>-link profile"; exit 1; }
+    [ -L "$tp" ] || { AUDIT "REJECT: target_profile '$tp' does not exist"; exit 1; }
+    # nh points the system profile back at previous_profile when the rollback
+    # activation fails; it sends a system-<gen>-link or nothing.
+    if [ -n "$pp" ]; then
+      [[ "$pp" =~ $PROFILE_RE ]] || { AUDIT "REJECT: previous_profile '$pp' is not a system-<gen>-link profile"; exit 1; }
+      [ -L "$pp" ] || { AUDIT "REJECT: previous_profile '$pp' does not exist"; exit 1; }
+    fi
+    tpr=$("$READLINK" "$tp")
+    [[ "$tpr" =~ ^${STORE_RE}$ ]] || { AUDIT "REJECT: target_profile '$tp' does not resolve to a store path"; exit 1; }
+    [ "$s2c" = "$tp/bin/switch-to-configuration" ] || { AUDIT "REJECT: s2c '${s2c}' != '<target_profile>/bin/switch-to-configuration'"; exit 1; }
+    check_system_drv "$tpr"
+    AUDIT "nh NixosRollback ok: target=$tp previous=${pp:-none}"
+    ;;
+  *) AUDIT "REJECT: unknown nh op '${opname}'"; exit 1 ;;
 esac
-
-# --- validate program-specific argv -----------------------------------------------
-# s2c : <SYSTEM>/bin/switch-to-configuration <sub>   (sub checked below)
-# nix : build --no-link --profile /nix/var/nix/profiles/system <drv-output>
-# ln  : -sfn <src> /nix/var/nix/profiles/system
-# (nh __privileged: argv already validated in the program case above.)
-if [ "$drvskip" -eq 0 ]; then
-  drvtarget="$prog"   # s2c default: the s2c store path itself
-  case "$prog" in
-    "$NIX")
-      [ "${#ARGS[@]}" -eq 5 ] || { AUDIT "REJECT: nix argv arity ${#ARGS[@]} != 5"; exit 1; }
-      [ "${ARGS[0]}" = "build" ] || { AUDIT "REJECT: nix: '${ARGS[0]}' != 'build'"; exit 1; }
-      [ "${ARGS[1]}" = "--no-link" ] || { AUDIT "REJECT: nix: argv[1] != '--no-link'"; exit 1; }
-      [ "${ARGS[2]}" = "--profile" ] || { AUDIT "REJECT: nix: argv[2] != '--profile'"; exit 1; }
-      [ "${ARGS[3]}" = "/nix/var/nix/profiles/system" ] || { AUDIT "REJECT: nix: profile '${ARGS[3]}' != /nix/var/nix/profiles/system"; exit 1; }
-      drvtarget="${ARGS[4]}"
-      AUDIT "nix build ok: profile=/nix/var/nix/profiles/system target=${ARGS[4]}"
-      ;;
-    "$LN")
-      [ "${#ARGS[@]}" -eq 3 ] || { AUDIT "REJECT: ln argv arity ${#ARGS[@]} != 3"; exit 1; }
-      [ "${ARGS[0]}" = "-sfn" ] || { AUDIT "REJECT: ln: flag '${ARGS[0]}' != '-sfn'"; exit 1; }
-      [ "${ARGS[2]}" = "/nix/var/nix/profiles/system" ] || { AUDIT "REJECT: ln: target '${ARGS[2]}' != /nix/var/nix/profiles/system"; exit 1; }
-      case "${ARGS[1]}" in
-        /nix/var/nix/profiles/system-*) AUDIT "ln src ok: ${ARGS[1]}" ;;
-        *) AUDIT "REJECT: ln: src '${ARGS[1]}' is not a /nix/var/nix/profiles/system-<gen> profile"; exit 1 ;;
-      esac
-      ;;
-    *) : ;;   # s2c — argv pinned in the subcommand check below
-  esac
-
-  # The target store path must belong to a derivation named
-  # `nixos-system-<this host>-*` (a name check). `nix derivation
-  # show <path>` answers {"derivations":{"<drv-basename>.drv":{...}}} — take
-  # that key and re-assemble the full drv store path. (ln is excluded: it
-  # only touches the profile symlinks, whose argv is pinned by string
-  # pattern above.)
-  if [ "$prog" != "$LN" ]; then
-    drvkey=$("$NIX" derivation show "$drvtarget" 2>/dev/null | "$JQ" -r '(.derivations | keys | .[0]) // empty' 2>/dev/null || true)
-    drv="/nix/store/${drvkey}"
-    case "$drv" in
-      /nix/store/*-nixos-system-"$HOST"-*) AUDIT "drv ok: $drv" ;;
-      *) AUDIT "REJECT: '$drvtarget' is not a nixos-system-$HOST derivation (drv='$drv')"; exit 1 ;;
-    esac
-  fi
-fi
-
-# --- validate subcommand ----------------------------------------------------------
-# (nh __privileged: the op was validated in the program case; its subcommand
-# is not free text.)
-if [ "$drvskip" -eq 0 ]; then
-  case "$prog" in
-    "$NIX" | "$LN") : ;;   # argv already pinned above
-    *)
-      sub="${ARGS[0]:-}"
-      case "$sub" in
-        test|switch|dry-activate|activate|rollback|boot) AUDIT "subcommand: $sub" ;;
-        *) AUDIT "REJECT: subcommand '$sub' not allowed"; exit 1 ;;
-      esac
-    ;;
-  esac
-fi
 
 # --- elevate (re-exec self via sudo) or run as root --------------------------------
 # `sudo -n` never prompts: the NOPASSWD rule (nixos/modules/default/
@@ -199,8 +132,8 @@ fi
 # $0 is the path nh invoked us with (NH_ADMIN_GATE, that same stable path);
 # the re-executed copy re-runs this whole script as root and hits the
 # env-exec below.
-if [ "$(id -u)" -ne 0 ]; then
-  AUDIT "re-exec via sudo (euid=$(id -u))"
+if [ "$EUID" -ne 0 ]; then
+  AUDIT "re-exec via sudo (euid=$EUID)"
   exec "$SUDO" -n "$0" env "$@"
 fi
 

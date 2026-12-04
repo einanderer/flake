@@ -120,8 +120,10 @@ remote `sudo` password on a terminal, which a stdio server does not have.
 
 - Build: `pkgs/by-name/nh-admin-gate.nix`; the bash source is
   `static/self-admin-gate/nh-admin-gate.sh` (plain shell, no nix-string
-  escaping — store paths injected via `@BASH@`/`@NIX@`/`@LN@`/`@JQ@`/`@ENV@`).
-- Activation: option `anderer.security.nhAdminGate.enable` (default `true`) in
+  escaping — store paths injected via `@BASH@`/`@NIX@`/`@JQ@`/`@ENV@`/
+  `@READLINK@`). It looks nothing up through `PATH`.
+- Activation: option `anderer.security.nhAdminGate.enable` (default `false`,
+  enabled in `machines/amateur.nix`) in
   `nixos/modules/default/nh-admin-gate.nix` installs a single
   `security.sudo-rs.extraRules` entry: user `anderer`, host `ALL`, option
   `NOPASSWD`, command = `/run/current-system/sw/bin/nh-admin-gate`, the
@@ -132,23 +134,22 @@ remote `sudo` password on a terminal, which a stdio server does not have.
 - Runtime: **contract since nh 4.5.0** — `nh` elevates once per mutation
   and invokes the gate as
   `nh-admin-gate env USER=… LOCALE_ARCHIVE=… PATH=… NIX_PATH=… <nh>
-  __privileged <JSON op>`. `<nh>` must match `/nix/store/*/bin/nh`; the gate
-  does not pin one `nh` build. The op is `{NixosActivate:{action:"Switch",
+  __privileged <JSON op>`; nothing else is accepted. `<nh>` must be
+  `/nix/store/<hash>-<name>/bin/nh` (anchored, no `..`); the gate does not
+  pin one `nh` build. The op is `{NixosActivate:{action:"Switch",
   switch_to_configuration, system, continue_on_activation_failure:false,
   install_bootloader:false, systemd_run, nix_args:[]}}` or
   `{NixosRollback:{target_profile, previous_profile, switch_to_configuration,
   systemd_run}}`. The gate validates the **op JSON field by field** (op
   name, action = `Switch` only, `install_bootloader`/
-  `continue_on_activation_failure` must be `false`, empty `nix_args`, exact
+  `continue_on_activation_failure` must be `false`, empty `nix_args`,
+  `system` must be a bare store path, exact
   `switch_to_configuration` = `<system>/bin/switch-to-configuration` or
   `<target_profile>/bin/switch-to-configuration`, `target_profile` must be
-  an existing `/nix/var/nix/profiles/system-<gen>-link` symlink) — and then
+  an existing `/nix/var/nix/profiles/system-<gen>-link` symlink,
+  `previous_profile` must be absent or one too) — and then
   checks the derivation name: `nix derivation show` on the system path must
-  yield a derivation named `nixos-system-<this host>-*`. (The old per-step
-  argv forms — `<SYSTEM>/bin/switch-to-configuration <sub>`, `nix build
-  --no-link --profile /nix/var/nix/profiles/system <drv>`, `ln -sfn <profile>
-  /nix/var/nix/profiles/system` — are still accepted and validated, in case
-  an older `nh` version is ever reinstalled.)
+  yield a derivation named `nixos-system-<this host>-*`.
 - Runtime: the env-prefix argv before the program is re-validated
   (allowlist `USER|LOCALE_ARCHIVE|PATH|NIX_PATH|HOME|TMPDIR`); the gate
   re-executes itself via `sudo -n` (non-interactive; no fallback to a
