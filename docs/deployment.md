@@ -122,15 +122,13 @@ The MCP server does none of this; see "Remote operation" in
 ## Builds
 
 - Substituter: `cache.nixos.org` only.
-- Every workstation has `distributedBuilds = true` with one build machine,
-  `ssh-ng://nix-build@10.0.0.50` (`nixos/modules/workstation/nix.nix`).
-  `10.0.0.50` is `amateur`. The notebooks offload builds to it while they are
-  in the home network; Nix builds locally when the builder is unreachable.
-  The user `nix-build` exists on every host (`nixos/modules/core.nix`).
-- Known state: the build machine entry also applies on `amateur` itself. The
-  key `~/.ssh/bauwagen_ed25519` does not exist there, so `nix-daemon` logs
-  `nix-build@10.0.0.50: Permission denied` on every build and then builds
-  locally.
+- The notebooks have `distributedBuilds = true` with one build machine,
+  `ssh-ng://nix-build@10.0.0.50` (`nixos/modules/workstation/nix.nix`,
+  option `anderer.os.workstation.offloadBuilds`, default `true`).
+  `10.0.0.50` is `amateur`, which sets the option to `false` and builds
+  locally. The notebooks offload builds to it while they are in the home
+  network; Nix builds locally when the builder is unreachable. The user
+  `nix-build` exists on every host (`nixos/modules/core.nix`).
 - CI (`.github/workflows/check.yaml`) runs the flake checks `treefmt` and
   `pre-commit`. It builds no host. `nix flake check --no-build` evaluates all
   five configurations locally.

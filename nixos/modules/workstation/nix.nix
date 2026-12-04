@@ -16,8 +16,8 @@ in
         keep-outputs = mkDefault true;
         keep-derivations = true;
       };
-      distributedBuilds = true;
-      buildMachines = [
+      distributedBuilds = cfg.offloadBuilds;
+      buildMachines = mkIf cfg.offloadBuilds [
         # {
         #   hostName = "bauwagen.env.club.muc.ccc.de";
         #   protocol = "ssh-ng";

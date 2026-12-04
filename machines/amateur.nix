@@ -111,6 +111,7 @@
   anderer.os.workstation = {
     ai = true;
     libvirt = true;
+    offloadBuilds = false;
     ytdlVideoCodec = "av01";
     ytdlMaxRes = 2160;
     gaming = {

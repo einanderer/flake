@@ -18,6 +18,11 @@ in
       type = types.bool;
       description = "libvirtd";
     };
+    offloadBuilds = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Offload Nix builds to the build machine (`amateur`) over ssh";
+    };
 
     waybar.wiredInterface = mkOption {
       type = types.str;
