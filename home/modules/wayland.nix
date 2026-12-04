@@ -127,29 +127,6 @@ in
                   position.x = 0;
                   position.y = 0;
                 }
-                {
-                  search = homeTV;
-                  enable = false;
-                }
-              ];
-            }
-            {
-              name = "homeBenQ27";
-              output = [
-                {
-                  search = homeLeft;
-                  enable = false;
-                }
-                {
-                  search = homeRight;
-                  enable = true;
-                  position.x = 0;
-                  position.y = 0;
-                }
-                {
-                  search = homeTV;
-                  enable = false;
-                }
               ];
             }
             {
@@ -182,30 +159,13 @@ in
                 }
                 {
                   search = homeTV;
-                  enable = false;
-                  position.x = 6400;
-                }
-              ];
-            }
-            {
-              name = "homeTV";
-              output = [
-                {
-                  search = homeLeft;
-                  enable = false;
-                }
-                {
-                  search = homeRight;
-                  enable = false;
-                }
-                {
-                  search = homeTV;
                   enable = true;
                   position.x = 0;
                   position.y = 0;
                 }
               ];
             }
+
           ]
           ++ lib.optionals (oscfg.internalDisplay != null) [
             {
