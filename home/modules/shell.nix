@@ -42,6 +42,10 @@
         size = 10000000;
         save = 10000000;
       };
+      # op: sign in on the terminal instead of through the desktop-app prompt
+      sessionVariables = {
+        OP_BIOMETRIC_UNLOCK_ENABLED = "false";
+      };
       initContent = lib.mkMerge [
         (lib.mkOrder 90 ''
           if [ -n "''${ZSH_DEBUGRC+1}" ]; then
