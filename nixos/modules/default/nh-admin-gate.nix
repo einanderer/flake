@@ -8,7 +8,7 @@
   options.anderer.security.nhAdminGate = {
     enable = lib.mkOption {
       type = lib.types.bool;
-      default = true;
+      default = false;
       description = ''
         Allow the user to run the `nh-admin-gate` without a password
         (sudoers rule, stable sw path

@@ -7,7 +7,7 @@
 {
   options.anderer.mcp.selfAdminMcp.enable = lib.mkOption {
     type = lib.types.bool;
-    default = true;
+    default = false;
     description = ''
       Install the self-admin-mcp binary to the stable system path
       /run/current-system/sw/bin/self-admin-mcp (systemClosure member,

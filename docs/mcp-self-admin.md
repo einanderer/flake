@@ -29,7 +29,8 @@ activation preview (build + planned unit changes, no apply, no root);
   `import main; main.main()`) so `mcp.server` resolves without a venv.
 - **Stable install (GC-proof)**: the NixOS module
   `nixos/modules/default/self-admin-mcp.nix` (option
-  `anderer.mcp.selfAdminMcp.enable`, default `true`) puts the package into
+  `anderer.mcp.selfAdminMcp.enable`, default `false`, enabled in
+  `machines/amateur.nix`) puts the package into
   `environment.systemPackages`, so the binary lives at
   `/run/current-system/sw/bin/self-admin-mcp` — the same mechanism as
   `nh-admin-gate` (`nixos/modules/default/nh-admin-gate.nix`). Harness

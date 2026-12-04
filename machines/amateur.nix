@@ -77,6 +77,10 @@
   anderer.profiles.workstation.enable = true;
   anderer.profiles.workstationDesktop.enable = true;
 
+  # Self-administration through the MCP server; only this host runs an agent.
+  anderer.security.nhAdminGate.enable = true;
+  anderer.mcp.selfAdminMcp.enable = true;
+
   programs.coolercontrol.enable = true;
   services.lact.enable = true;
 
