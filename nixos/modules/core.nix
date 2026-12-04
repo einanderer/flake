@@ -156,7 +156,7 @@
       execWheelOnly = lib.mkDefault true;
     };
     acme = {
-      defaults.email = "social.depots@posteo.de";
+      defaults.email = "social.depot@posteo.de";
       acceptTerms = true;
     };
   };
