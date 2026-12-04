@@ -26,6 +26,30 @@ in
     services.swayidle =
       let
         swaymsg = lib.getExe' pkgs.sway "swaymsg";
+        # Two active outputs with different timings pin the GPU memory clock at
+        # its maximum, and DPMS standby on both does not release it. With a
+        # single output left it drops, so all active outputs but one are
+        # disabled before the remaining one goes to standby.
+        idleOutputs = pkgs.writers.writeBash "sway-idle-outputs" ''
+          state="$XDG_RUNTIME_DIR/sway-idle-outputs"
+          case "$1" in
+            off)
+              ${swaymsg} -t get_outputs \
+                | ${lib.getExe pkgs.jq} -r '[.[] | select(.active)][1:][].name' >> "$state"
+              while read -r output; do
+                ${swaymsg} output "$output" disable
+              done < "$state"
+              ${swaymsg} "output * dpms off"
+              ;;
+            on)
+              while read -r output; do
+                ${swaymsg} output "$output" enable
+              done < "$state"
+              rm "$state"
+              ${swaymsg} "output * dpms on"
+              ;;
+          esac
+        '';
       in
       {
         enable = true;
@@ -37,8 +61,8 @@ in
           }
           {
             timeout = 180;
-            command = ''${swaymsg} "output * dpms off"'';
-            resumeCommand = ''${swaymsg} "output * dpms on"'';
+            command = "${idleOutputs} off";
+            resumeCommand = "${idleOutputs} on";
           }
         ];
       };
