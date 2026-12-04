@@ -34,10 +34,9 @@ only (`programs.nh.enable` in `nixos/modules/workstation/programs.nix`), so
 `nh os switch` (checked against nh 4.5.2):
 
 1. Evaluates and builds the system as the calling user.
-2. Prints the package diff against `/run/current-system` and checks the
-   closure.
-3. Elevates once and re-runs its own binary as `nh __privileged <JSON op>`.
-   As root:
+2. Prints the package diff against `/run/current-system`.
+3. Checks the closure, elevates once and re-runs its own binary as
+   `nh __privileged <JSON op>`. As root:
    1. `switch-to-configuration test` activates the new system.
    2. `nix build --no-link --profile /nix/var/nix/profiles/system <system>`
       creates the new generation.
@@ -89,24 +88,30 @@ nh os dry-activate .#<host> --target-host <host>   # preview
 nh os switch .#<host> --target-host <host>
 ```
 
-1. Evaluate and build on `amateur`.
-2. Open an ssh connection to the target. `~/.ssh/config` on `amateur` maps
-   the host names: `tentacle` by public DNS, the notebooks by LAN address,
-   `ext_trolllollo` for `trolllollo` through `ttvpn`. User is `anderer`, key
+1. Open an ssh connection to the target; an unreachable target fails here,
+   before the build. `~/.ssh/config` on `amateur` maps the host names:
+   `tentacle` by public DNS, the notebooks by LAN address, `ext_trolllollo`
+   for `trolllollo` through `ttvpn`. User is `anderer`, key
    `deployment_ed25519`. That key is authorized for `anderer` and `root` on
    every host (`nixos/modules/home.nix`, `nixos/modules/core.nix`).
+2. Evaluate and build on `amateur`.
 3. Copy the closure into the target's store over that connection.
 4. Print the diff and check the closure on the target.
 5. Ask for the `sudo` password of `anderer` on the target (its hash is
    `anderer-password` in `secrets.yaml`), then run over ssh, each through
    `sudo`:
-   1. `switch-to-configuration test`
+   1. `switch-to-configuration switch`
    2. `nix-env --profile /nix/var/nix/profiles/system --set <system>`
    3. `switch-to-configuration boot`
 
-A failed activation in 5.1 stops before profile and boot entry change, as in
-the local case. `nh os boot` instead of `switch` skips 5.1; the change takes
-effect at the next boot.
+Unlike the local case, 5.1 is a full `switch`: `switch-to-configuration`
+runs the boot loader installer first and activates afterwards. If the
+activation fails, nh stops before 5.2. The profile is unchanged, but the
+boot loader has already been rewritten for a system that is no generation:
+GRUB on `tentacle` then boots the new system by default, systemd-boot on the
+notebooks falls back to its newest existing entry. Fix the cause and switch
+again before the next reboot. `nh os boot` instead of `switch` skips 5.1;
+the change takes effect at the next boot.
 
 The notebooks are reachable only while they are running and in the home
 network (`trolllollo` also through `ttvpn`).
