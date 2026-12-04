@@ -16,7 +16,7 @@ server, never `sudo`/TTY.** Tools are named by their bare MCP name; the prefix
 in front of it depends on the harness.
 
 ```
-1. os_status        # current vs latest generation, gate + allowlists
+1. os_status        # current vs latest generation, gate + allowlist
 2. os_build         # build-only, no root, safe anytime (or skip —
                        os_switch builds if needed)
 3. os_dryrun        # activation preview (build + planned unit changes,
@@ -26,12 +26,10 @@ in front of it depends on the harness.
 5. os_status        # verify latest == current, boot default updated
 ```
 
-Hosts the local MCP instance may switch: see `NH_ADMIN_LOCAL_HOSTS` in
-`.omp/mcp.json` (currently `amateur`). Remote hosts are **not** in the MCP
-allowlist. Agents must not run `nh` against remote hosts; see AGENTS.md.
-
-Remote hosts are for humans only (see AGENTS.md, Host Inventory and NixOS
-Management; procedure in `docs/deployment.md`).
+The MCP server handles the local host only, and only if its name is in
+`NH_ADMIN_LOCAL_HOSTS` in `.omp/mcp.json` (currently `amateur`). Remote hosts
+are for humans only: agents must not run `nh` against them (see AGENTS.md,
+NixOS Management; procedure in `docs/deployment.md`).
 
 **Humans with a TTY** may use `nh os switch .` directly (sudo will prompt for
 a password). Do NOT do this from an agent — it dead-ends on
@@ -55,4 +53,4 @@ See AGENTS.md, "Host Inventory" and "Architecture & Structure".
 
 - MCP `os_switch`/`os_rollback` are **mutating** and gated (confirm + allowlisted host + gate).
 - `os_dryrun` maps to `nh os dry-activate` — the real activation preview (build + planned unit changes, no apply; as root through the gate, no confirm). `nh os switch -n` is build-only in nh 4.5.x.
-- Remote hosts are **not** in the MCP allowlist. Agents must not run `nh` against remote hosts (see AGENTS.md).
+- Remote hosts are not handled by the MCP server. Agents must not run `nh` against them (see AGENTS.md).

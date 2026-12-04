@@ -28,7 +28,7 @@ One `ask` call, two questions (both required):
    - `bettenlager` — notebook
 2. **Action**
    - `status` — generations, gate + allowlist state
-   - `dryrun` — activation preview: build + planned unit changes, nothing applied, no root
+   - `dryrun` — activation preview: build + planned unit changes, nothing applied; root through the gate, no confirm
    - `build` — build only: no activation, no root, safe any time
    - `switch` — **mutating**: activate the flake, sets boot default
    - `rollback` — **mutating** (recovery): activate a previous generation
@@ -55,7 +55,7 @@ One `ask` call, two questions (both required):
 
 ### Other hosts (tentacle, trolllollo, bettenlager)
 
-Not in the MCP allowlist (`NH_ADMIN_LOCAL_HOSTS=amateur`). The agent does not run
+The `self-admin` server handles the local host only (`amateur`). The agent does not run
 any `nh` command for these hosts, not even `build`. Tell the user the operation is
 not possible headlessly and that they run it in their own interactive terminal;
 the remote commands are in AGENTS.md (NixOS Management). Do not run them yourself.

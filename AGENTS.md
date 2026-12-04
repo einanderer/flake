@@ -11,7 +11,7 @@
 - **If the `self-admin` MCP is unavailable:** do not run any `nh os` command via bash. Stop, and report the MCP error to the user.
 - **Naming:** the MCP server is `self-admin`; binary and package are `self-admin-mcp`. Docs name tools by their bare MCP name (`os_status`); the prefix in front of it depends on the harness.
 - **Remote host (human with a TTY only):** `nh os switch .#HOSTNAME --target-host HOSTNAME`
-  — asks for the remote sudo password on the local terminal (procedure in `docs/deployment.md`). Remote hosts are **not** in the MCP allowlist; agents must not run this (same TTY/sudo problem as local switch).
+  — asks for the remote sudo password on the local terminal (procedure in `docs/deployment.md`). The MCP server handles the local host only; agents must not run this (same TTY/sudo problem as local switch).
 - **Humans with a TTY only:** `nh os switch .` (sudo prompts for a password)
   — never use this from an agent, it dead-ends on "sudo: A terminal is
   required to authenticate".
