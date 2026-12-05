@@ -23,6 +23,10 @@ let
       exec chromium --kiosk --no-first-run --noerrdialogs --ozone-platform=wayland ${url}
     '';
   };
+
+  touch = pkgs.writers.writePython3Bin "vu7plus-touch" {
+    libraries = [ pkgs.python3Packages.evdev ];
+  } (builtins.readFile ./odroid-vu7plus-touch.py);
 in
 {
   imports = [ (modulesPath + "/installer/sd-card/sd-image.nix") ];
@@ -45,6 +49,7 @@ in
       "console=ttyAML0,115200n8"
       "console=tty0"
     ];
+    kernelModules = [ "uinput" ];
     # The hub behind the four USB-A ports enumerates fine early in boot. Once
     # this driver loads it resets the hub, which then fails with "can't read
     # hub descriptor" and stays without ports (seen on 7.3.7).
@@ -68,6 +73,30 @@ in
         '';
       }
     ];
+  };
+
+  # The panel sends vendor frames the kernel only exposes as hidraw; the
+  # service turns them into a multitouch device (odroid-vu7plus-touch.py).
+  services.udev.extraRules = ''
+    SUBSYSTEM=="hidraw", ATTRS{idVendor}=="16b4", ATTRS{idProduct}=="0705", SYMLINK+="vu7plus_touch", TAG+="systemd", ENV{SYSTEMD_WANTS}+="vu7plus-touch.service"
+  '';
+  systemd.services.vu7plus-touch = {
+    description = "ODROID-VU7 Plus touch panel";
+    bindsTo = [ "dev-vu7plus_touch.device" ];
+    after = [ "dev-vu7plus_touch.device" ];
+    serviceConfig = {
+      ExecStart = "${lib.getExe touch} /dev/vu7plus_touch";
+      Restart = "on-failure";
+      DevicePolicy = "closed";
+      DeviceAllow = [
+        "/dev/uinput rw"
+        "char-hidraw r"
+      ];
+      NoNewPrivileges = true;
+      PrivateNetwork = true;
+      ProtectHome = true;
+      ProtectSystem = "strict";
+    };
   };
 
   sdImage = {
