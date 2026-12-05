@@ -47,6 +47,25 @@ in
     ];
   };
 
+  # The display's touch controller is wired to the micro-USB port. Mainline
+  # leaves that controller and its PHY disabled on the C2; host mode and the
+  # supply are already described in the board's device tree.
+  hardware.deviceTree = {
+    filter = "meson-gxbb-odroidc2.dtb";
+    overlays = [
+      {
+        name = "odroidc2-usb-otg-host";
+        dtsText = ''
+          /dts-v1/;
+          /plugin/;
+          / { compatible = "hardkernel,odroid-c2"; };
+          &usb0_phy { status = "okay"; };
+          &usb0 { status = "okay"; };
+        '';
+      }
+    ];
+  };
+
   sdImage = {
     compressImage = false;
     populateFirmwareCommands = "";
