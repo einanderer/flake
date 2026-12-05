@@ -63,6 +63,26 @@ in
     '';
   };
 
+  # The sd-image module takes the partition number from `lsblk -o MAJ:MIN`,
+  # whose padded output sfdisk rejects, so the root partition would stay at
+  # image size. Same steps, with the number read from PARTN.
+  systemd.services.expand-root-partition = {
+    path = [
+      pkgs.util-linux
+      pkgs.parted
+      pkgs.e2fsprogs
+    ];
+    script = lib.mkForce ''
+      rootPart=$(findmnt -n -o SOURCE /)
+      bootDevice=$(lsblk -npo PKNAME "$rootPart")
+      partNum=$(lsblk -no PARTN "$rootPart")
+
+      echo ",+," | sfdisk -N"$partNum" --no-reread "$bootDevice"
+      partprobe
+      resize2fs "$rootPart"
+    '';
+  };
+
   services.home-assistant = {
     enable = true;
     extraComponents = [
