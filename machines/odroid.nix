@@ -45,6 +45,10 @@ in
       "console=ttyAML0,115200n8"
       "console=tty0"
     ];
+    # The hub behind the four USB-A ports enumerates fine early in boot. Once
+    # this driver loads it resets the hub, which then fails with "can't read
+    # hub descriptor" and stays without ports (seen on 7.3.7).
+    blacklistedKernelModules = [ "onboard_usb_dev" ];
   };
 
   # The display's touch controller is wired to the micro-USB port. Mainline
