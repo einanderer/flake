@@ -57,5 +57,10 @@
         system = "x86_64-linux";
         module = import ./bettenlager.nix;
       };
+
+      odroid = nixos {
+        system = "aarch64-linux";
+        module = import ./odroid.nix;
+      };
     };
 }

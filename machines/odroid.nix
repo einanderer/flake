@@ -1,0 +1,104 @@
+{
+  config,
+  lib,
+  modulesPath,
+  pkgs,
+  ...
+}:
+let
+  url = "http://localhost:8123";
+
+  # Home Assistant needs a while to come up; start the browser only once the
+  # frontend answers, otherwise the kiosk shows a connection error page.
+  kiosk = pkgs.writeShellApplication {
+    name = "kiosk";
+    runtimeInputs = [
+      pkgs.curl
+      pkgs.chromium
+    ];
+    text = ''
+      until curl --silent --fail --output /dev/null ${url}/manifest.json; do
+        sleep 2
+      done
+      exec chromium --kiosk --no-first-run --noerrdialogs --ozone-platform=wayland ${url}
+    '';
+  };
+in
+{
+  imports = [ (modulesPath + "/installer/sd-card/sd-image.nix") ];
+
+  system.stateVersion = "27.05";
+
+  networking.hostName = "odroid";
+  time.timeZone = "Europe/Berlin";
+
+  # The options manpage would be built under emulation on every nixpkgs bump.
+  documentation.nixos.enable = false;
+
+  boot = {
+    loader.grub.enable = false;
+    loader.generic-extlinux-compatible = {
+      enable = true;
+      configurationLimit = 5;
+    };
+    kernelParams = [
+      "console=ttyAML0,115200n8"
+      "console=tty0"
+    ];
+  };
+
+  sdImage = {
+    compressImage = false;
+    populateFirmwareCommands = "";
+    populateRootCommands = ''
+      mkdir -p ./files/boot
+      ${config.boot.loader.generic-extlinux-compatible.populateCmd} -c ${config.system.build.toplevel} -d ./files/boot
+    '';
+    # Offsets from the ubootOdroidC2 flashing instructions; everything lands
+    # in the gap before the first partition.
+    postBuildCommands = ''
+      dd if=${pkgs.ubootOdroidC2}/bl1.bin.hardkernel of=$img conv=fsync,notrunc bs=1 count=442
+      dd if=${pkgs.ubootOdroidC2}/bl1.bin.hardkernel of=$img conv=fsync,notrunc bs=512 skip=1 seek=1
+      dd if=${pkgs.ubootOdroidC2}/u-boot.gxbb of=$img conv=fsync,notrunc bs=512 seek=97
+    '';
+  };
+
+  services.home-assistant = {
+    enable = true;
+    extraComponents = [
+      "default_config"
+      "met"
+      "shelly"
+    ];
+    config = {
+      default_config = { };
+      # The local display is logged in without a prompt; every other client
+      # goes through the regular login.
+      homeassistant.auth_providers = [
+        {
+          type = "trusted_networks";
+          trusted_networks = [
+            "127.0.0.1"
+            "::1"
+          ];
+          allow_bypass_login = true;
+        }
+        { type = "homeassistant"; }
+      ];
+    };
+  };
+  networking.firewall.allowedTCPPorts = [ 8123 ];
+
+  users.users.kiosk.isNormalUser = true;
+  services.cage = {
+    enable = true;
+    user = "kiosk";
+    program = lib.getExe kiosk;
+    # Show the dashboard even when the touch panel is not detected.
+    environment.WLR_LIBINPUT_NO_DEVICES = "1";
+  };
+  systemd.services."cage-tty1" = {
+    after = [ "home-assistant.service" ];
+    serviceConfig.Restart = "always";
+  };
+}
