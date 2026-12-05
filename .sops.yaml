@@ -12,6 +12,8 @@ creation_rules:
         - age1y7mmxptf59wmzsqnkhyraqee8j02ccj62u0z7fu9qkh25pc3us2spfk4g8
         #bettenlager
         - age1875x66lqzhnvv60d75zsfqshzwwc8js2u83mwn2s5dl4yf893yvs60lzm2
+        #odroid
+        - age1dfnud8ujzsps0lvjsxupp4spzczs57qujm63gj2ysxm40jnz2a7sdcdwnp
   - path_regex: trolllollo\.yaml$
     key_groups:
       - age:
