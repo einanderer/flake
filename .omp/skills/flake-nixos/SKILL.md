@@ -1,6 +1,6 @@
 ---
 name: flake-nixos
-description: Apply the NixOS flake (amateur, tentacle, trolllollo, bettenlager) through the self-admin MCP and `nh`. Apply sequence, dev workflow and boundaries. Use when building/switching/rolling back the flake, touching machines/, nixos/, home/, pkgs/ or doing any system-admin work in this flake.
+description: Apply the NixOS flake (amateur, tentacle, trolllollo, bettenlager, odroid) through the self-admin MCP and `nh`. Apply sequence, dev workflow and boundaries. Use when building/switching/rolling back the flake, touching machines/, nixos/, home/, pkgs/ or doing any system-admin work in this flake.
 ---
 
 # flake-nixos

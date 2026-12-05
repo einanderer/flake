@@ -6,9 +6,9 @@ How a configuration gets from this repo onto a host. Who may run what is in
 
 ## What is deployed
 
-`machines/default.nix` defines five `nixosConfigurations`: `amateur`,
-`trolllollo`, `bettenlager`, `tentacle` and `server` (inactive). Each one is
-`nixosModules.all` (every module under `nixos/modules/`) plus
+`machines/default.nix` defines six `nixosConfigurations`: `amateur`,
+`trolllollo`, `bettenlager`, `tentacle`, `odroid` and `server` (inactive).
+Each one is `nixosModules.all` (every module under `nixos/modules/`) plus
 `machines/<host>.nix`. Modules are always imported; a host switches them on
 through `anderer.*` options.
 
@@ -21,7 +21,7 @@ build sees it. Changes to tracked files count without a commit.
 | :--- | :--- | :--- | :--- |
 | `amateur` | agent | MCP tools `os_status` → `os_dryrun` → `os_switch` | `nh-admin-gate`, no password |
 | `amateur` | human | `nh os switch .` | `sudo`, password prompt |
-| `trolllollo`, `bettenlager`, `tentacle` | human, on `amateur` | `nh os switch .#<host> --target-host <host>` | `sudo` on the target, password asked locally |
+| `trolllollo`, `bettenlager`, `tentacle`, `odroid` | human, on `amateur` | `nh os switch .#<host> --target-host <host>` | `sudo` on the target, password asked locally |
 | `server` | nobody | not deployed | |
 
 Every deploy starts in `/home/anderer/flake` on `amateur`. `nh`
@@ -78,7 +78,7 @@ back that reaches:
 A host that no longer boots or has lost its network is recovered from the
 boot menu. `tentacle` has no local console; use the Hetzner web console.
 
-## Remote switch (`trolllollo`, `bettenlager`, `tentacle`)
+## Remote switch (`trolllollo`, `bettenlager`, `tentacle`, `odroid`)
 
 Humans only. nh asks for the remote `sudo` password on the local terminal, so
 this needs a TTY.
@@ -94,6 +94,8 @@ nh os switch .#<host> --target-host <host>
    for `trolllollo` through `ttvpn`. User is `anderer`, key
    `deployment_ed25519`. That key is authorized for `anderer` and `root` on
    every host (`nixos/modules/home.nix`, `nixos/modules/core.nix`).
+   `odroid` has no entry there: it gets its address by DHCP, so pass the
+   name or address the router assigned.
 2. Evaluate and build on `amateur`.
 3. Copy the closure into the target's store over that connection.
 4. Print the diff and check the closure on the target.
@@ -134,9 +136,13 @@ The MCP server does none of this; see "Remote operation" in
   locally. The notebooks offload builds to it while they are in the home
   network; Nix builds locally when the builder is unreachable. The user
   `nix-build` exists on every host (`nixos/modules/core.nix`).
+- `odroid` is `aarch64-linux`. `amateur` builds it under binfmt emulation
+  (`boot.binfmt.emulatedSystems` in `nixos/modules/workstation/boot.nix`).
+  Most of its closure comes from the substituter; Home Assistant is built
+  locally, because the selected components change its derivation.
 - CI (`.github/workflows/check.yaml`) runs the flake checks `treefmt` and
   `pre-commit`. It builds no host. `nix flake check --no-build` evaluates all
-  five configurations locally.
+  six configurations locally.
 
 ## Secrets at activation
 
@@ -159,10 +165,49 @@ change that is switched first and committed afterwards therefore runs as
 
 - Workstations: systemd-boot (`nixos/modules/profiles/workstation-base.nix`).
 - `tentacle`: GRUB on `/dev/sda`, BIOS.
+- `odroid`: U-Boot with extlinux
+  (`boot.loader.generic-extlinux-compatible`), five generations in the menu.
+  U-Boot itself is only written by the first install; a switch does not
+  update it.
 - Secure Boot (`anderer.secureboot`, Lanzaboote) is off on every host.
 
 ## First install
 
-Not covered by this repo. `nixos-anywhere` is in the dev shell and the disko
-module is imported, but no host defines a disko layout; every host mounts by
-UUID from a manual installation.
+`amateur`, the notebooks and `tentacle`: not covered by this repo.
+`nixos-anywhere` is in the dev shell and the disko module is imported, but no
+host defines a disko layout; these hosts mount by UUID from a manual
+installation.
+
+### `odroid`
+
+`odroid` is installed by writing an image to its eMMC module, which is
+attached to `amateur` through a USB adapter. `machines/odroid.nix` imports
+the NixOS `sd-image` module: the image holds the complete system and U-Boot
+for the C2 in the gap before the first partition. On first boot the root
+partition (label `NIXOS_SD`) grows to the size of the module.
+
+1. Build the image; it ends up in `result/sd-image/`:
+
+   ```sh
+   nix build .#nixosConfigurations.odroid.config.system.build.sdImage
+   ```
+
+2. Write it to the module. This needs `sudo`, so a human runs it:
+
+   ```sh
+   sudo dd if=result/sd-image/<image>.img of=/dev/<module> bs=4M oflag=direct conv=fsync status=progress
+   ```
+
+3. Before the first boot, mount the root partition and copy the SSH host
+   key pair to `etc/ssh/ssh_host_ed25519_key` (mode `600`) and
+   `etc/ssh/ssh_host_ed25519_key.pub`. Its age key is the `odroid` entry in
+   `.sops.yaml`. With any other key the host cannot decrypt
+   `anderer-password`, and `anderer` has no password for `sudo`.
+
+The private host key is not in this repo; after the install it exists only
+on the device. To reinstall, copy it from the running device first, or
+generate a new one and enroll it (AGENTS.md, "Secrets Management").
+
+Home Assistant keeps its users, devices and dashboards in `/var/lib/hass`
+on the device. They are set up in its web interface and are not part of this
+repo; writing a new image removes them.

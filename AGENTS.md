@@ -44,6 +44,7 @@
 | `tentacle` | External VPS (Hetzner) | VPN Gateway | **Critical Infrastructure**. Accessible via SSH or Hetzner Web Console. |
 | `trolllollo` | Local Notebook | Multimedia, Gaming, Streaming, Dev | **Critical**. High priority, similar importance to `amateur`. |
 | `bettenlager` | Local Notebook | Multimedia, Streaming Client | Non-critical consumer device. |
+| `odroid` | Local SBC (Odroid C2) | Home Assistant Kiosk | aarch64, built on `amateur` under emulation. First install by SD image (`docs/deployment.md`). |
 | `server` | QEMU VM | Unused | Legacy from refactoring, currently not in use. Configuration (`machines/server.nix`) is kept. |
 
 ## 📝 Development Workflow

@@ -10,6 +10,7 @@ This document provides a comprehensive overview of the managed NixOS infrastruct
 | `trolllollo` | Notebook | Mobile Workstation | ThinkPad T470s, Remote Play enabled |
 | `bettenlager` | Notebook | Mobile Workstation | ThinkPad X230, Remote Play enabled |
 | `tentacle` | VPS (Hetzner) | VPN Gateway | Critical Infrastructure, WireGuard Hub (`ttvpn`) |
+| `odroid` | SBC (Odroid C2) | Home Assistant Kiosk | aarch64, eMMC, 7" HDMI display; Home Assistant with the Shelly integration, shown by Chromium in kiosk mode under `cage` |
 | `server` | QEMU VM (inactive) | Unused | Kept for reference; DHCP uplink module `nixos/modules/network/server-uplink.nix` retained |
 
 All workstation hosts share the NixOS-side Home Manager setup (`home/anderer.nix` + `home/modules/*`), imported via `nixos/modules/home.nix`.

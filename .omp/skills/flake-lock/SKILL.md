@@ -41,7 +41,7 @@ Source: `flake.nix`, block `inputs`.
 ## Pitfalls
 
 - Flakes evaluate tracked files only. A new file in the flake needs `git add` before `nix flake check`.
-- A `nixpkgs` bump changes all five hosts (`amateur`, `bettenlager`, `server`, `tentacle`, `trolllollo`). Check at least `amateur` with the dry-run.
+- A `nixpkgs` bump changes all six hosts (`amateur`, `bettenlager`, `odroid`, `server`, `tentacle`, `trolllollo`). Check at least `amateur` with the dry-run.
 - `stylix`, `nixvim` and `lanzaboote` are coupled to `nixpkgs`. Updating `nixpkgs` alone can break them. Run `nix flake check --no-build` after every `nixpkgs` bump.
 - `lanzaboote` follows `master`. Its changes are not pinned to a release.
 

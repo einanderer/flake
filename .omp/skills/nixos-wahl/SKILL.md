@@ -1,6 +1,6 @@
 ---
 name: nixos-wahl
-description: "Guided NixOS operation selection: pick host (amateur/tentacle/trolllollo/bettenlager) and action (status/dryrun/build/switch/rollback) via ask, then run the matching self-admin MCP tool. Use for NixOS operations where the host or action is not fully specified."
+description: "Guided NixOS operation selection: pick host (amateur/tentacle/trolllollo/bettenlager/odroid) and action (status/dryrun/build/switch/rollback) via ask, then run the matching self-admin MCP tool. Use for NixOS operations where the host or action is not fully specified."
 ---
 
 # nixos-wahl — guided NixOS operations
@@ -26,6 +26,7 @@ One `ask` call, two questions (both required):
    - `tentacle` — Hetzner VPS (VPN gateway)
    - `trolllollo` — notebook
    - `bettenlager` — notebook
+   - `odroid` — Odroid C2 (Home Assistant kiosk)
 2. **Action**
    - `status` — generations, gate + allowlist state
    - `dryrun` — activation preview: build + planned unit changes, nothing applied; root through the gate, no confirm
@@ -53,7 +54,7 @@ One `ask` call, two questions (both required):
 - **After every mutation**: verify via `os_status` (latest == current, boot
   default updated). Never report a mutation as done without that read-back.
 
-### Other hosts (tentacle, trolllollo, bettenlager)
+### Other hosts (tentacle, trolllollo, bettenlager, odroid)
 
 The `self-admin` server handles the local host only (`amateur`). The agent does not run
 any `nh` command for these hosts, not even `build`. Tell the user the operation is
