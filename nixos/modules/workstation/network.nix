@@ -200,6 +200,7 @@ in
 
     services.avahi = {
       enable = lib.mkDefault true;
+      nssmdns4 = true;
       settings.server = {
         use-ipv4 = true;
         use-ipv6 = true;
