@@ -10,6 +10,8 @@
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/5ad8e402-7054-42dc-b1c4-3f31ffe0e336";
     fsType = "ext4";
+    # The LUKS passphrase prompt has no time limit of its own; the default 90 s here ends it in emergency mode.
+    options = [ "x-systemd.device-timeout=0" ];
   };
 
   boot.initrd.luks.devices."luks-2a273f06-53c0-4e12-9f7b-6510b4900f51" = {
