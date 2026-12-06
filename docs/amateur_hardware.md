@@ -66,7 +66,7 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 | nvme2n1 | Micron **P5 Plus** | **1 TB** | redacted | `05:00.0` | p1 vfat, p2 LUKS, p3 ntfs, p4 ntfs |
 
 - All three NVMe are Micron `c0a9` family (T500/P2/P5) — NVMe-TCP / PCIe NVMe (block:nvme:pci)
-- Root FS: LUKS (UUID redacted) → ext4 (crypto root); boot vfat `/boot` (label redacted)
+- Root FS: LUKS (UUID redacted) → ext4 (crypto root); boot vfat `/boot` (label redacted). The passphrase prompt waits without a time limit (`x-systemd.device-timeout=0` on `/`).
 
 ### SATA (AHCI, AMD FCH)
 

@@ -64,7 +64,7 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | `llama-cpp-prism` | PrismML fork of llama.cpp, ROCm build; the `llama-server` behind `services.llama-cpp`. See [ai.md](./ai.md). |
 | `llama-idle-proxy` | Reverse proxy in front of llama-server: starts the backend on first request, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8080, forwards to 127.0.0.1:8081. Configured in `nixos/modules/workstation/ai.nix`. |
 | `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
-| `nixos-channel` | Bash script that polls `prometheus.nixos.org` for channel and Hydra build status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
+| `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
 | `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
 
 ## 🤖 AI Stack
@@ -90,7 +90,8 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
 - **Secrets Management:** Managed via `sops-nix`.
 - **Package Management:** Nix Flakes.
 - **Versioning:** system version suffix encodes nixpkgs rev + this repo's git rev (see `core.nix`, `system.nixos.*`).
-- **Uptime visibility:** `nixos-channel` (custom package) polls the NixOS prometheus API for channel/build status and renders it into waybar as `custom/nixos-channel`.
+- **Update visibility:** `nixos-channel` (custom package) shows in waybar (`custom/nixos-channel`) how far the locked nixpkgs is behind its channel.
+- **Local names:** workstations announce themselves through Avahi and resolve `.local` names through nss-mdns (IPv4).
 
 ## 🏗️ CI & Development Workflow
 
