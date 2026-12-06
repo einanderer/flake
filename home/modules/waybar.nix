@@ -15,6 +15,8 @@ let
       PATH=${lib.makeBinPath [ pkgs.fuzzel ]}
       ${lib.getExe pkg} --launcher fuzzel
     '';
+
+  nixpkgsLock = (lib.importJSON ../../flake.lock).nodes.nixpkgs;
 in
 {
   options.anderer.home.workstation.waybar = {
@@ -243,8 +245,14 @@ in
           };
         };
         "custom/nixos-channel" = {
-          exec = "${inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.nixos-channel}/bin/nixos-channel";
-          interval = 1800;
+          exec = lib.escapeShellArgs [
+            (lib.getExe inputs.self.packages.${pkgs.stdenv.hostPlatform.system}.nixos-channel)
+            nixpkgsLock.original.ref
+            nixpkgsLock.locked.rev
+            (toString nixpkgsLock.locked.lastModified)
+          ];
+          return-type = "json";
+          format = " {}";
         };
         systemd-failed-units = {
           hide-on-ok = false;
@@ -342,11 +350,8 @@ in
           #custom-nixos-channel.ok {
             color: @base0B;
           }
-          #custom-nixos-channel.update {
+          #custom-nixos-channel.stale {
             color: @base0A;
-          }
-          #custom-nixos-channel.fail {
-            color: @base08;
           }
           #custom-nixos-channel.offline {
             color: @base05;

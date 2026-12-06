@@ -44,4 +44,13 @@ One hand-rolled MCP stdio server is packaged (`self-admin-mcp`, build rule in `p
 
 ## NixOS Channel Monitor
 
-`nixos-channel` (custom package, `pkgs/by-name/nixos-channel.nix`) is a small bash script that queries the NixOS prometheus API (`prometheus.nixos.org`) for the pinned channel (`nixos-unstable-small` by default, override via `NIXOS_CHANNEL`) and reports the channel rev, channel-update age, Hydra build status, and whether the local system build is up to date. Waybar display: the status line is `SYM lokal <loc7> | up <rem7> <WORD>` with per-state CSS classes — `ok` `✓ lokal … | up … OK` (green), `update` `↑ lokal … | up … NEW` (yellow), `fail` `✗ lokal … | up … FAIL` (red), `offline` `? lokal … | up -` (muted); `<loc7>` is the 7-char local system rev, `<rem7>` the remote channel rev (offline: `-`). Output is consumed by the waybar module `custom/nixos-channel` (`home/modules/waybar.nix`).
+`nixos-channel` (custom package, `pkgs/by-name/nixos-channel.nix`) compares the nixpkgs revision this flake is locked to with the head of its channel, as reported by the NixOS prometheus API (`prometheus.nixos.org`). The waybar module `custom/nixos-channel` (`home/modules/waybar.nix`) passes channel, revision and commit date from `flake.lock` and runs the script for as long as waybar runs: it polls every 30 minutes, and every minute while the API is unreachable.
+
+| Bar | Class | Meaning |
+| :--- | :--- | :--- |
+| `✓` | `ok` (green) | The system is on the channel head. |
+| `↑ 3d` | `behind` (default colour) | The channel head is newer; the locked commit is up to 7 days older than the last channel update. |
+| `↑ 12d` | `stale` (yellow) | The same, more than 7 days. |
+| `?` | `offline` | No channel data. |
+
+A trailing `!` means the channel's Hydra job is failing, so the channel is not advancing. The tooltip shows both revisions, the commit date of the locked nixpkgs and the age of the last channel update.

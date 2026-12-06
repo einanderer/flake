@@ -1,82 +1,76 @@
 {
-  writers,
+  writeShellApplication,
+  writeText,
   curl,
   jq,
   coreutils,
+  util-linux,
   ...
 }:
-writers.writeBashBin "nixos-channel" ''
-  set -u
+let
+  # Input: the Prometheus query result. Output: one waybar JSON object, or nothing when the channel data is missing.
+  status = writeText "nixos-channel.jq" ''
+    def age: if . >= 86400 then "\(. / 86400 | floor)d" else "\(. / 3600 | floor)h" end;
+    def metric($name): first(.data.result[] | select(.metric.__name__ == $name));
 
-  CHANNEL="''${NIXOS_CHANNEL:-nixos-unstable-small}"
-  API="https://prometheus.nixos.org/api/v1/query"
-  CURL=${curl}/bin/curl
-  JQ=${jq}/bin/jq
-  now="$(${coreutils}/bin/date +%s)"
-  Q_REV="channel_revision%7Bchannel%3D%22''${CHANNEL}%22%7D"
-  Q_UPD="channel_update_time%7Bchannel%3D%22''${CHANNEL}%22%7D"
-  Q_FAIL="hydra_job_failed%7Bchannel%3D%22''${CHANNEL}%22%7D"
-
-  get() {
-    { "$CURL" -fsS --max-time 15 "''${API}?query=$1" 2>/dev/null || true; } | "$JQ" -r "try $2 // \"null\"" 2>/dev/null
-  }
-
-  rev="$(get "$Q_REV" '.data.result[0].metric.revision')"
-  label="$(get "$Q_REV" '.data.result[0].metric.status')"
-  upd="$(get "$Q_UPD" '.data.result[0].value[1]')"
-  fail="$(get "$Q_FAIL" '.data.result[0].value[1]')"
-
-  # nixos-version: <maj>.<minor>.<nixpkgs-short-sha>-<flake-repo-sha>
-  myrev=""
-  if [ -r /run/current-system/nixos-version ]; then
-    IFS='.' read -r _ _ myrev < /run/current-system/nixos-version
-    myrev="''${myrev%%-*}"
-  fi
-
-  mybuild=""
-  link="$(${coreutils}/bin/readlink -f /run/current-system 2>/dev/null || true)"
-  if [ -n "$link" ] && [ -r "$link.narinfo" ]; then
-    while IFS= read -r line; do
-      case "$line" in
-        'Timestamp:'*) mybuild="''${line#Timestamp: }";;
-      esac
-    done < "$link.narinfo"
-  fi
-
-  age() {
-    a=$(( now - $1 ))
-    [ "$a" -lt 0 ] && a=0
-    printf '%dd %dh %dm' $(( a / 86400 )) $(( (a % 86400) / 3600 )) $(( (a % 3600) / 60 ))
-  }
-
-  mydisp="''${myrev:-?}"
-
-  if [ -z "$rev" ] || [ "$rev" = "null" ]; then
-    printf "? lokal $mydisp | up -\nNixOS %s: no channel data (API unreachable or channel unknown)\noffline\n" "$CHANNEL"
-    exit 0
-  fi
-
-  short7="''${rev:0:7}"
-  short12="''${rev:0:12}"
-  tt="NixOS $CHANNEL ($label)"
-  [ -n "$mybuild" ] && tt="$tt<br/>System: built $(age "$mybuild") ago"
-  [ -n "$upd" ] && [ "$upd" != "null" ] && tt="$tt<br/>Channel updated $(age "$upd") ago"
-
-  if [ "$fail" = "1" ]; then
-    class="fail"; text="✗ lokal $mydisp | up $short7 FAIL"
-    tt="$tt<br/>Hydra build for this channel is failing"
-  elif [ -n "$myrev" ]; then
-    if [ "$short7" = "$myrev" ]; then
-      class="ok"; text="✓ lokal $mydisp | up $short7 OK"
-      tt="$tt<br/>Your system is up to date ($short7)"
-    else
-      class="update"; text="↑ lokal $mydisp | up $short7 NEW"
-      tt="$tt<br/>Update available: $short12 (system has $myrev)"
+    metric("channel_revision").metric as $head
+    | (metric("channel_update_time").value[1] | tonumber) as $updated
+    | ([metric("hydra_job_failed").value[1]] == ["1"]) as $failing
+    | ([$updated - $modified, 0] | max) as $behind
+    | (
+        if $head.revision == $rev then { class: "ok", text: "✓" }
+        elif $behind > 7 * 86400 then { class: "stale", text: "↑ \($behind | age)" }
+        else { class: "behind", text: "↑ \($behind | age)" }
+        end
+      ) as $state
+    | {
+        text: ($state.text + if $failing then " !" else "" end),
+        class: $state.class,
+        tooltip: (
+          [
+            "\($channel) (\($head.status))",
+            "system: \($rev[:12]) from \($modified | strftime("%Y-%m-%d"))",
+            "channel: \($head.revision[:12]), updated \(now - $updated | age) ago"
+          ]
+          + if $failing then [ "Hydra job is failing, the channel is not advancing" ] else [ ] end
+          | join("\n")
+          | @html
+        )
+      }
+  '';
+in
+writeShellApplication {
+  name = "nixos-channel";
+  runtimeInputs = [
+    curl
+    jq
+    coreutils
+    util-linux
+  ];
+  text = ''
+    if [ $# -ne 3 ]; then
+      echo "usage: nixos-channel CHANNEL NIXPKGS_REV NIXPKGS_LAST_MODIFIED" >&2
+      exit 2
     fi
-  else
-    class="update"; text="↑ lokal $mydisp | up $short7 NEW"
-    tt="$tt<br/>Update available: $short12 (system revision unknown)"
-  fi
+    channel=$1 rev=$2 modified=$3
 
-  printf '%s\n%s\n%s\n' "$text" "$tt" "$class"
-''
+    poll() {
+      curl -fs --max-time 15 -G https://prometheus.nixos.org/api/v1/query \
+        --data-urlencode "query={__name__=~\"channel_revision|channel_update_time|hydra_job_failed\",channel=\"$channel\"}" \
+        | jq -ce --arg channel "$channel" --arg rev "$rev" --argjson modified "$modified" -f ${status}
+    }
+
+    # waybar reads one status per line for as long as this runs
+    while :; do
+      if poll; then
+        delay=1800
+      else
+        jq -cn --arg channel "$channel" \
+          '{ text: "?", class: "offline", tooltip: "\($channel): no channel data, retrying every minute" }'
+        delay=60
+      fi
+      # waybar signals only this shell when it is killed itself: pdeathsig ends the sleep with it
+      setpriv --pdeathsig TERM sleep "$delay"
+    done
+  '';
+}
