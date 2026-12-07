@@ -78,6 +78,10 @@ stdenv.mkDerivation {
     HIPCXX = "${rocmPackages.clr.hipClangPath}/clang++";
   };
 
+  # Routed experts of prompt batches on RDNA2: fewer memory accesses per
+  # multiply-accumulate, results equal bit for bit. Not upstream yet.
+  patches = [ ../../static/strata-q4-grouped-rdna2.patch ];
+
   # serve passes --ram-reserve-mib to strata-q4-lite only when an installed
   # component manifest reports engine 0.1.75 or newer. A source build has no
   # manifest; this engine is 0.1.75.2 and takes the flag.
