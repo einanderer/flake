@@ -78,9 +78,10 @@ stdenv.mkDerivation {
     HIPCXX = "${rocmPackages.clr.hipClangPath}/clang++";
   };
 
-  # Routed experts of prompt batches on RDNA2: fewer memory accesses per
-  # multiply-accumulate, results equal bit for bit. Not upstream yet.
-  patches = [ ../../static/strata-q4-grouped-rdna2.patch ];
+  # Prompt batches on RDNA2: the routed experts, the dense projections and the
+  # GDN chunk scan with fewer memory accesses per multiply-accumulate. Results
+  # equal the unpatched engine bit for bit. Not upstream yet.
+  patches = [ ../../static/strata-rdna2-prefill.patch ];
 
   # serve passes --ram-reserve-mib to strata-q4-lite only when an installed
   # component manifest reports engine 0.1.75 or newer. A source build has no
