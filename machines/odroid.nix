@@ -39,6 +39,11 @@ in
   # The options manpage would be built under emulation on every nixpkgs bump.
   documentation.nixos.enable = false;
 
+  # The sd-image module pulls in linux-firmware (about 870 MiB). Nothing on
+  # the board loads a blob from it, and the closure has to fit twice on the
+  # eMMC during a nixpkgs bump.
+  hardware.enableRedistributableFirmware = lib.mkForce false;
+
   boot = {
     loader.grub.enable = false;
     loader.generic-extlinux-compatible = {
