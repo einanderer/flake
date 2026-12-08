@@ -211,3 +211,17 @@ generate a new one and enroll it (AGENTS.md, "Secrets Management").
 Home Assistant keeps its users, devices and dashboards in `/var/lib/hass`
 on the device. They are set up in its web interface and are not part of this
 repo; writing a new image removes them.
+
+## USB-A ports on `odroid`
+
+The hub behind the four USB-A ports suspends as soon as nothing is attached,
+and plugging a device in does not wake it: the device stays undetected. Plug
+it in first, then wake the hub with any USB query:
+
+```sh
+ssh anderer@odroid.lan lsusb
+```
+
+The device stays attached until it is unplugged; the next one needs the same
+call. The display's touch panel is on the micro-USB port and is not
+affected.
