@@ -1,0 +1,299 @@
+diff --git a/engine/src/q4lite/q4_engine.cu b/engine/src/q4lite/q4_engine.cu
+index 41f16ab..92e5997 100644
+--- a/engine/src/q4lite/q4_engine.cu
++++ b/engine/src/q4lite/q4_engine.cu
+@@ -409,6 +409,57 @@ void Q4Engine::reset() {
+     cudaStreamSynchronize(I.s);
+ }
+ 
++bool Q4Engine::save_checkpoint(PromptCheckpoint& out, std::string& err) {
++    Impl& I = *p_;
++    if (!m_ || !I.mix || pos_ <= 0 || I.nslots != 1 || opt.loop_passes >= 2) {
++        err = "save_checkpoint: unavailable";
++        return false;
++    }
++    auto snap = std::make_shared<Mixers::StateSnapshot>();
++    if (!I.mix->save_state(pos_, *snap, I.s, err)) return false;
++    out.pos = pos_;
++    out.ple_ctx[0] = I.ple_ctx[0];
++    out.ple_ctx[1] = I.ple_ctx[1];
++    out.ids_hist = I.ids_hist;
++    if (I.ple_hist) {
++        const size_t n_floats = static_cast<size_t>(m_->cfg.hcD()) * (m_->cfg.ple_conv_k - 1) * m_->cfg.ngram;
++        out.ple_hist.resize(n_floats);
++        if (!cu_ok(cudaMemcpyAsync(out.ple_hist.data(), I.ple_hist, n_floats * sizeof(float), cudaMemcpyDeviceToHost, I.s), "ckpt ple_hist D2H", err)) return false;
++        if (!cu_ok(cudaStreamSynchronize(I.s), "ckpt sync", err)) return false;
++    } else {
++        out.ple_hist.clear();
++    }
++    out.mix_state = std::move(snap);
++    return true;
++}
++
++bool Q4Engine::restore_checkpoint(const PromptCheckpoint& in, std::string& err) {
++    Impl& I = *p_;
++    if (!m_ || !I.mix || !in.valid() || I.nslots != 1 || opt.loop_passes >= 2) {
++        err = "restore_checkpoint: invalid checkpoint";
++        return false;
++    }
++    const auto* snap = static_cast<const Mixers::StateSnapshot*>(in.mix_state.get());
++    if (!I.mix->restore_state(*snap, I.s, err)) return false;
++    if (I.ple_hist) {
++        const size_t n_floats = static_cast<size_t>(m_->cfg.hcD()) * (m_->cfg.ple_conv_k - 1) * m_->cfg.ngram;
++        if (in.ple_hist.size() != n_floats) {
++            err = "restore_checkpoint: ple_hist size mismatch";
++            return false;
++        }
++        if (!cu_ok(cudaMemcpyAsync(I.ple_hist, in.ple_hist.data(), n_floats * sizeof(float), cudaMemcpyHostToDevice, I.s), "ckpt ple_hist H2D", err)) return false;
++        if (!cu_ok(cudaStreamSynchronize(I.s), "ckpt restore sync", err)) return false;
++    }
++    pos_ = in.pos;
++    I.ple_ctx[0] = in.ple_ctx[0];
++    I.ple_ctx[1] = in.ple_ctx[1];
++    I.ids_hist = in.ids_hist;
++    I.pre_valid = false;
++    I.hint.clear();
++    I.gdn_pos_dirty = true;
++    return true;
++}
++
+ bool Q4Engine::mm_enabled() const { return p_ && p_->d_mrope != nullptr; }
+ 
+ bool Q4Engine::enable_mm(std::string& err) {
+diff --git a/engine/src/q4lite/q4_engine.hpp b/engine/src/q4lite/q4_engine.hpp
+index a0c1411..25bd50d 100644
+--- a/engine/src/q4lite/q4_engine.hpp
++++ b/engine/src/q4lite/q4_engine.hpp
+@@ -63,6 +63,18 @@ public:
+ 
+     void set_graphs(bool on);            // Q4-ELASTIC: off while the SSD tier is attached (it synchronises the stream at every MoE layer: nothing may be captured)
+     void reset();                        // empty context: position 0, zero recurrent state / histories / caches
++    // Prompt-end checkpoint (host-RAM snapshot of GDN/conv/PLE/indexer state; KV pools stay resident in VRAM)
++    struct PromptCheckpoint {
++        int pos = 0;
++        int32_t ple_ctx[2] = {0, 0};
++        std::vector<int32_t> ids_hist;
++        std::vector<float> ple_hist;
++        std::shared_ptr<void> mix_state;
++        bool valid() const { return pos > 0 && mix_state != nullptr; }
++        void clear() { pos = 0; ids_hist.clear(); ple_hist.clear(); mix_state.reset(); }
++    };
++    bool save_checkpoint(PromptCheckpoint& out, std::string& err);
++    bool restore_checkpoint(const PromptCheckpoint& in, std::string& err);
+     // ---- pictures (--vision).  enable_mm() allocates the device M-RoPE table [max_ctx][3] (identity: text) and registers it for the rope kernels; it must be called before the first forward (the decode
+     // graphs capture the table's address).  set_mm_positions() uploads the (t, h, w) of cells 0..cells-1 (host int32 [cells][3]); null = the identity again.  set_embd_rows() gives the NEXT forward() call
+     // the embedding of some of its N rows: rows[i] (float [D], the model's true domain, no FWHT) replaces the token embedding of row i when not null; consumed by that call.  Rows are read during the call.
+diff --git a/engine/src/q4lite/q4_mixers.hpp b/engine/src/q4lite/q4_mixers.hpp
+index 0897753..80e8e6a 100644
+--- a/engine/src/q4lite/q4_mixers.hpp
++++ b/engine/src/q4lite/q4_mixers.hpp
+@@ -75,6 +75,21 @@ public:
+     virtual bool attn_window(int il, const float* x, const float* xr, int n, float* y, cudaStream_t s, std::string& err) { (void)il; (void)x; (void)xr; (void)n; (void)y; (void)s; err = "windows: not supported"; return false; }
+     virtual bool commit_window(int n, const int32_t* keep_dev, cudaStream_t s, std::string& err) { (void)n; (void)keep_dev; (void)s; err = "windows: not supported"; return false; }
+     virtual void window_committed(int pos0, int n_keep) { (void)pos0; (void)n_keep; }
++    // Prompt-end checkpoint (host-memory snapshot of slot-0 recurrent/indexer state; KV pools stay in VRAM)
++    struct StateSnapshot {
++        int pos = 0;
++        std::vector<int> layer_pos;
++        std::vector<uint8_t> gdn_blob;    // packed per-GDN-layer S (or S_bf16) + hist
++        std::vector<uint8_t> attn_blob;   // packed per-Attn-layer ix_tail + ix_block_pos (+ seal aux if active)
++        bool valid() const { return pos > 0 && !layer_pos.empty(); }
++        void clear() { pos = 0; layer_pos.clear(); gdn_blob.clear(); attn_blob.clear(); }
++    };
++    virtual bool save_state(int pos, StateSnapshot& out, cudaStream_t s, std::string& err) {
++        (void)pos; (void)out; (void)s; err = "save_state: not supported"; return false;
++    }
++    virtual bool restore_state(const StateSnapshot& in, cudaStream_t s, std::string& err) {
++        (void)in; (void)s; err = "restore_state: not supported"; return false;
++    }
+ };
+ 
+ // Defined by the implementation (q4_mixers_fn.cu): a new instance of the production mixers
+diff --git a/engine/src/q4lite/q4_mixers_fn.cu b/engine/src/q4lite/q4_mixers_fn.cu
+index dea4559..b77c487 100644
+--- a/engine/src/q4lite/q4_mixers_fn.cu
++++ b/engine/src/q4lite/q4_mixers_fn.cu
+@@ -560,6 +560,75 @@ public:
+     }
+ 
+     size_t state_bytes() const override { return arena_bytes_; }
++    // The recurrent state of slot 0 at `pos`: per GDN layer S + the conv history, per attention layer the indexer tail + its block position.
++    // The KV pools and the pooled indexer keys are written per position and stay where they are.
++    bool save_state(int pos, StateSnapshot& out, cudaStream_t s, std::string& err) override {
++        if (S_ != 1 || T_ != 1) { err = "save_state: requires single-slot non-loop mode"; return false; }
++        if (pos <= 0 || pos > max_ctx_) { err = "save_state: pos out of range"; return false; }
++        const size_t gdn_sb = gdn_state_bytes(gs_);
++        const size_t gdn_hb = gdn_hist_bytes(gs_);
++        const size_t ix_tb = static_cast<size_t>(3) * as_.ixd * sizeof(float);
++        size_t gdn_tot = 0, attn_tot = 0;
++        for (int il = 0; il < nl_; ++il) {
++            if (gdn_[il].st.S) gdn_tot += gdn_sb + gdn_hb;
++            else if (attn_state_present(attn_[il].st)) attn_tot += ix_tb + sizeof(int32_t);
++        }
++        out.pos = pos;
++        out.layer_pos.assign(pos_.begin(), pos_.begin() + nl_);
++        out.gdn_blob.resize(gdn_tot);
++        out.attn_blob.resize(attn_tot);
++        uint8_t* gp = out.gdn_blob.data();
++        uint8_t* ap = out.attn_blob.data();
++        for (int il = 0; il < nl_; ++il) {
++            if (gdn_[il].st.S) {
++                MX_CK(cudaMemcpyAsync(gp, gdn_[il].st.S, gdn_sb, cudaMemcpyDeviceToHost, s), err); gp += gdn_sb;
++                MX_CK(cudaMemcpyAsync(gp, gdn_[il].st.hist, gdn_hb, cudaMemcpyDeviceToHost, s), err); gp += gdn_hb;
++            } else if (attn_state_present(attn_[il].st)) {
++                const AttnState& st = attn_[il].st;
++                MX_CK(cudaMemcpyAsync(ap, st.ix_tail, ix_tb, cudaMemcpyDeviceToHost, s), err); ap += ix_tb;
++                MX_CK(cudaMemcpyAsync(ap, st.ix_block_pos, sizeof(int32_t), cudaMemcpyDeviceToHost, s), err); ap += sizeof(int32_t);
++            }
++        }
++        MX_CK(cudaStreamSynchronize(s), err);
++        return true;
++    }
++    bool restore_state(const StateSnapshot& in, cudaStream_t s, std::string& err) override {
++        if (!in.valid() || S_ != 1 || T_ != 1 || in.pos <= 0 || in.pos > max_ctx_ || in.layer_pos.size() != static_cast<size_t>(nl_)) {
++            err = "restore_state: invalid checkpoint";
++            return false;
++        }
++        const size_t gdn_sb = gdn_state_bytes(gs_);
++        const size_t gdn_hb = gdn_hist_bytes(gs_);
++        const size_t ix_tb = static_cast<size_t>(3) * as_.ixd * sizeof(float);
++        size_t gdn_tot = 0, attn_tot = 0;
++        for (int il = 0; il < nl_; ++il) {
++            if (gdn_[il].st.S) gdn_tot += gdn_sb + gdn_hb;
++            else if (attn_state_present(attn_[il].st)) attn_tot += ix_tb + sizeof(int32_t);
++        }
++        if (in.gdn_blob.size() != gdn_tot || in.attn_blob.size() != attn_tot) {
++            err = "restore_state: checkpoint blob size mismatch";
++            return false;
++        }
++        const uint8_t* gp = in.gdn_blob.data();
++        const uint8_t* ap = in.attn_blob.data();
++        for (int il = 0; il < nl_; ++il) {
++            if (gdn_[il].st.S) {
++                MX_CK(cudaMemcpyAsync(gdn_[il].st.S, gp, gdn_sb, cudaMemcpyHostToDevice, s), err); gp += gdn_sb;
++                MX_CK(cudaMemcpyAsync(gdn_[il].st.hist, gp, gdn_hb, cudaMemcpyHostToDevice, s), err); gp += gdn_hb;
++                gdn_[il].pending = false;
++            } else if (attn_state_present(attn_[il].st)) {
++                const AttnState& st = attn_[il].st;
++                MX_CK(cudaMemcpyAsync(st.ix_tail, ap, ix_tb, cudaMemcpyHostToDevice, s), err); ap += ix_tb;
++                MX_CK(cudaMemcpyAsync(st.ix_block_pos, ap, sizeof(int32_t), cudaMemcpyHostToDevice, s), err); ap += sizeof(int32_t);
++                attn_[il].pending = false;
++            }
++            pos_[il] = in.layer_pos[il];
++            pending_n_[il] = 0;
++        }
++        verify_mode_ = false;
++        MX_CK(cudaStreamSynchronize(s), err);
++        return true;
++    }
+     bool ensure_ctx(int cells, std::string& err) override { KvElastic* k = slot_ < static_cast<int>(kes_.size()) ? kes_[slot_] : nullptr; return !k || k->ensure(cells, err); }   // the current slot's pools
+ 
+ private:
+diff --git a/engine/src/q4lite/q4_serve.hpp b/engine/src/q4lite/q4_serve.hpp
+index 13e2aff..1579f73 100644
+--- a/engine/src/q4lite/q4_serve.hpp
++++ b/engine/src/q4lite/q4_serve.hpp
+@@ -349,6 +349,25 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
+     bool res_bypass = false;   // the Loop mode the resident state was built in (a request of the other mode reads its prompt again)
+     std::vector<int> tok;      // the tokens of the resident state (the last request's prompt and what it generated)
+     int fed = 0;               // positions of tok whose KV / state is resident (== E.pos() when valid)
++    struct SavedCkpt {
++        Q4Engine::PromptCheckpoint state;
++        std::vector<int> ids;
++        bool bypass = false;
++    };
++    size_t ckpt_max = 0;
++    if (const char* env_ckpt = std::getenv("STRATA_Q4_PROMPT_CKPT")) {
++        std::string v(env_ckpt);
++        for (char& ch : v) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
++        if (!v.empty() && v != "0" && v != "false" && v != "off" && v != "no") {
++            ckpt_max = 4;
++            if (const char* env_slots = std::getenv("STRATA_Q4_PROMPT_CKPT_SLOTS")) {
++                const int n = std::atoi(env_slots);
++                if (n >= 1 && n <= 8) ckpt_max = static_cast<size_t>(n);
++            }
++            std::fprintf(stderr, "q4lite ckpt: prompt-end checkpoint pool enabled (%zu slots, STRATA_Q4_PROMPT_CKPT=1)\n", ckpt_max);
++        }
++    }
++    std::vector<SavedCkpt> ckpts;
+     std::vector<float> lg;
+     std::vector<int> cnt;
+     std::unique_ptr<SpecDecoder> spec;
+@@ -395,8 +414,8 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
+         const int limit = std::min(q.max_new, std::max(0, room));
+         const double t_req = now_s();
+         // ---- the M-RoPE table: a picture request has its own; the first text request after one puts the identity back and starts from an empty context (the resident cells were rotated by the picture's positions)
+-        { bool mf = false; if (mm_table_for(E, mm_req, mp, mm_dirty, err, mf)) { tok.clear(); fed = 0; } if (mf) { proto("ERR image: %s", err.c_str()); return 1; } }
+-        // ---- prefix reuse
++        { bool mf = false; if (mm_table_for(E, mm_req, mp, mm_dirty, err, mf)) { tok.clear(); fed = 0; ckpts.clear(); } if (mf) { proto("ERR image: %s", err.c_str()); return 1; } }
++        // ---- prefix reuse (exact resident stream first, else longest matching prompt-end checkpoint)
+         int common = 0;
+         {
+             const int m = std::min<int>(static_cast<int>(tok.size()), T0);
+@@ -405,8 +424,33 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
+         int start = 0;
+         if (!mm_req && fed > 0 && E.pos() == fed && common >= fed && fed < T0) start = fed;   // the resident state is a prefix of this prompt (never for a picture request)
+         if (start > 0 && bypass != res_bypass) start = 0;
++        if (start == 0 && ckpt_max > 0 && !mm_req && !ckpts.empty()) {
++            int best_idx = -1, best_pos = 0;
++            for (int ci = 0; ci < static_cast<int>(ckpts.size()); ++ci) {
++                const SavedCkpt& sc = ckpts[ci];
++                if (!sc.state.valid() || sc.bypass != bypass) continue;
++                if (sc.state.pos > E.pos() || sc.state.pos >= T0 || sc.state.pos <= best_pos) continue;
++                int ccommon = 0;
++                const int cm = std::min<int>(static_cast<int>(sc.ids.size()), T0);
++                while (ccommon < cm && sc.ids[ccommon] == q.ids[ccommon]) ++ccommon;
++                if (ccommon >= sc.state.pos) { best_idx = ci; best_pos = sc.state.pos; }
++            }
++            if (best_idx >= 0) {
++                std::string cerr;
++                if (E.restore_checkpoint(ckpts[best_idx].state, cerr)) {
++                    start = best_pos;
++                    fed = best_pos;
++                    // Discard checkpoints beyond the restored position since future tokens will overwrite VRAM KV >= best_pos
++                    ckpts.erase(std::remove_if(ckpts.begin(), ckpts.end(), [&](const SavedCkpt& c) { return c.state.pos > best_pos; }), ckpts.end());
++                    std::fprintf(stderr, "q4lite ckpt: restored %d tokens (resident %d diverged at %d)\n", start, static_cast<int>(tok.size()), common);
++                } else {
++                    std::fprintf(stderr, "q4lite ckpt: restore failed (%s), resetting\n", cerr.c_str());
++                }
++            }
++        }
+         if (start == 0) {
+             E.reset();
++            ckpts.clear();
+             fed = 0;
+         }
+         if (cfg.loop_passes >= 2) { E.set_loop_bypass(bypass); res_bypass = bypass; }
+@@ -449,6 +493,23 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
+             proto("DONE 0 %d %.1f 0.0 cancel 0 0 %d 0 0", T0, prompt_ms, start);
+             continue;
+         }
++        // Opt-in prompt-end checkpoint pool (STRATA_Q4_PROMPT_CKPT=1; ~63 MiB host RAM per slot, ~5 ms D2H copy):
++        // preserves prefix reuse across multi-turn follow-ups that strip/trim thinking, repair JSON, or follow a wrap-up pass.
++        if (ckpt_max > 0 && !mm_req && T0 >= 64 && cfg.loop_passes < 2) {
++            std::string cerr;
++            SavedCkpt entry;
++            if (E.save_checkpoint(entry.state, cerr)) {
++                entry.ids.assign(q.ids.begin(), q.ids.end());
++                entry.bypass = bypass;
++                ckpts.erase(std::remove_if(ckpts.begin(), ckpts.end(), [&](const SavedCkpt& c) { return c.state.pos >= T0; }), ckpts.end());
++                ckpts.push_back(std::move(entry));
++                if (ckpts.size() > ckpt_max) ckpts.erase(ckpts.begin());
++            } else {
++                std::fprintf(stderr, "q4lite ckpt: disabled at %d (%s)\n", T0, cerr.c_str());
++                ckpts.clear();
++                ckpt_max = 0;
++            }
++        }
+ 
+         // ---- decode
+         int made = 0;
+@@ -505,7 +566,7 @@ inline int q4_serve(Q4Engine& E, const ServeCfg& cfg) {
+             fed = E.pos();
+         }
+         const double decode_ms = (now_s() - t1) * 1000.0;
+-        if (std::string(finish) == "nonfinite") { tok.clear(); fed = 0; E.reset(); if (spec) spec->reset(); }   // drop the cached state: the next request reads its prompt from the start
++        if (std::string(finish) == "nonfinite") { tok.clear(); fed = 0; ckpts.clear(); E.reset(); if (spec) spec->reset(); }   // drop the cached state: the next request reads its prompt from the start
+         if (have_stats && sstats.rounds > 0)   // spec rounds of this request: tokens kept, window widths, tokens that came from host drafts ("forced"), per source rounds / drafted / accepted
+             proto("SPEC rounds=%ld tokens=%ld width=%ld forced=%ld ext_rounds=%ld ext_drafted=%ld mtp_rounds=%ld mtp_drafted=%ld mtp_accepted=%ld lk_rounds=%ld lk_drafted=%ld lk_accepted=%ld num_rounds=%ld num_drafted=%ld num_accepted=%ld verify_ms=%.1f",
+                   sstats.rounds, sstats.tokens, sstats.width_sum, sstats.ext_accepted, sstats.ext_rounds, sstats.ext_drafted, sstats.src_rounds[0], sstats.src_drafted[0], sstats.src_accepted[0],

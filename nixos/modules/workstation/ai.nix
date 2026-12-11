@@ -123,6 +123,10 @@ let
         HOME = "/var/cache/strata";
         # strata-q4-lite keeps its expert usage profile here.
         STRATA_HOME = "/var/lib/strata";
+        # strata-q4-lite keeps the state at the end of each prompt, so a reply
+        # that comes back in other tokens costs that reply, not the whole
+        # conversation (docs/ai.md). strata-inkling does not read it.
+        STRATA_Q4_PROMPT_CKPT = "1";
       };
       serviceConfig = {
         Type = "simple";

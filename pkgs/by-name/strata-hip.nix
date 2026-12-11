@@ -81,7 +81,14 @@ stdenv.mkDerivation {
   # Prompt batches on RDNA2: the routed experts, the dense projections and the
   # GDN chunk scan with fewer memory accesses per multiply-accumulate. Results
   # equal the unpatched engine bit for bit. Not upstream yet.
-  patches = [ ../../static/strata-rdna2-prefill.patch ];
+  #
+  # Prompt-end checkpoint of strata-q4-lite: upstream PR #9153, ported to this
+  # commit. Off unless STRATA_Q4_PROMPT_CKPT=1 (set for the units in ai.nix).
+  # Drop it once the pinned commit has the PR.
+  patches = [
+    ../../static/strata-rdna2-prefill.patch
+    ../../static/strata-q4lite-prompt-ckpt.patch
+  ];
 
   # serve passes --ram-reserve-mib to strata-q4-lite only when an installed
   # component manifest reports engine 0.1.75 or newer. A source build has no
