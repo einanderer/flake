@@ -31,7 +31,7 @@ let
   # Qwen4-35B-A3B .strata tier on strata-q4-lite. --ram-reserve-mib: the engine
   # otherwise plans all RAM but 2 GiB for pinned experts and the lookup table,
   # whatever else runs on the desktop.
-  qwen4 = tier: id: {
+  qwen4 = tier: id: ctx: extraArgs: {
     inherit id;
     config = strataBase // {
       exe = "${packages.strata-hip}/bin/strata-q4-lite";
@@ -41,12 +41,13 @@ let
         "--ple-gguf"
         "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf"
         "--max-ctx"
-        "131072"
+        ctx
         "--kv"
         "int8"
         "--ram-reserve-mib"
         "12288"
-      ];
+      ]
+      ++ extraArgs;
       tokenizer = "${strataServedDir}/qwen4-35b-a3b/tokenizer";
       model_name = id;
       arch = "qwen4exp_q4_lite";
@@ -62,14 +63,20 @@ let
   # of this list is the units' After= order (see strataService).
   strataModels = [
     (
-      qwen4 "Balanced" "qwen4-35b-a3b-balanced"
+      # Half the context, with the whole K/V mapped at the start: the engine
+      # died twice in a GPU page fault while the K/V grew into the space of
+      # the experts (docs/ai.md). Compact has room for both and keeps 131072.
+      qwen4 "Balanced" "qwen4-35b-a3b-balanced" "65536" [
+        "--kv-init-cells"
+        "65536"
+      ]
       // {
         name = "qwen4-balanced";
         port = 8196;
       }
     )
     (
-      qwen4 "Compact" "qwen4-35b-a3b-compact"
+      qwen4 "Compact" "qwen4-35b-a3b-compact" "131072" [ ]
       // {
         name = "qwen4-compact";
         port = 8197;
