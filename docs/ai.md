@@ -19,13 +19,15 @@ Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstati
 | Flag | Value | Why |
 | :--- | :--- | :--- |
 | `--models-dir` | `/var/lib/llama-cpp/gguf` | scanned on start (bind target of `~/llama-models`) |
-| `--models-preset` | `/var/lib/llama-cpp/gguf/presets.ini` | per-model flags; the MTP model gets `spec-type = draft-mtp`, `spec-draft-n-max = 4` |
+| `--models-preset` | `/var/lib/llama-cpp/gguf/presets.ini` | per-model flags: `ctx-size` for both models (57344 for the MTP model, 98304 for Q2_0); the MTP model also gets `spec-type = draft-mtp`, `spec-draft-n-max = 4` |
 | `--models-max` | `1` | one model in VRAM at a time; switching unloads the previous one |
 | `--flash-attn` | `on` | attention memory savings |
 | `--no-webui` | | no built-in web UI |
 | `--host` / `--port` | `127.0.0.1` / `8081` | localhost only; the proxy owns 8080 |
 
-Not set, on purpose: context size (`--fit` picks the largest context that fits each model), KV cache type (llama.cpp default f16), aliases. Speculative decoding is set only per model in the preset. `--models-memory-margin` is not used: the fork's router rejects the flag.
+Context size is set per model in the preset, not on the unit, and Pi's `contextWindow` in `models.json` names the same values. Left to itself, `--fit` chose a different context on each load (58368 to 58880 for the MTP model, 100864 to 117248 for Q2_0); the preset values sit just below the smallest. With the context fixed, `--fit` keeps its margin by moving layers to the CPU when the card is fuller than that.
+
+Not set, on purpose: KV cache type (llama.cpp default f16), aliases. Speculative decoding is set only per model in the preset. `--models-memory-margin` is not used: the fork's router rejects the flag.
 
 Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this repo and are edited by hand. They define provider `llama-cpp` with explicit model IDs at `http://127.0.0.1:8080/v1` and provider `strata` at `http://127.0.0.1:8095/v1` (both `openai-completions`). Pi's built-in llama.cpp provider is not used: it needs `/login`, and `/model` lists only models the router has already loaded.
 
