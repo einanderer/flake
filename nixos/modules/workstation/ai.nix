@@ -28,10 +28,16 @@ let
     backend = "hip";
     lib_dirs = [ ];
   };
-  # Qwen4-35B-A3B .strata tier on strata-q4-lite. --ram-reserve-mib: the engine
-  # otherwise plans all RAM but 2 GiB for pinned experts and the lookup table,
-  # whatever else runs on the desktop.
-  qwen4 = tier: id: ctx: extraArgs: {
+  # Qwen4-35B-A3B .strata tier on strata-q4-lite.
+  #
+  # Half the context, with the whole K/V mapped at the start: with the default
+  # the K/V grows into the space of the experts, and the engine died twice in a
+  # GPU page fault during that (docs/ai.md).
+  #
+  # ramReserve (--ram-reserve-mib): what the engine leaves to the rest of the
+  # desktop. Without it, it plans all RAM but 2 GiB for pinned experts and the
+  # lookup table.
+  qwen4 = tier: id: ramReserve: {
     inherit id;
     config = strataBase // {
       exe = "${packages.strata-hip}/bin/strata-q4-lite";
@@ -41,13 +47,14 @@ let
         "--ple-gguf"
         "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf"
         "--max-ctx"
-        ctx
+        "65536"
+        "--kv-init-cells"
+        "65536"
         "--kv"
         "int8"
         "--ram-reserve-mib"
-        "12288"
-      ]
-      ++ extraArgs;
+        ramReserve
+      ];
       tokenizer = "${strataServedDir}/qwen4-35b-a3b/tokenizer";
       model_name = id;
       arch = "qwen4exp_q4_lite";
@@ -62,14 +69,11 @@ let
   # Unit strata-<name>.service serves model `id` on 127.0.0.1:<port>. The order
   # of this list is the units' After= order (see strataService).
   strataModels = [
-    # Both Qwen4 units: half the context, with the whole K/V mapped at the
-    # start. With the default the K/V grows into the space of the experts, and
-    # the engine died twice in a GPU page fault during that (docs/ai.md).
     (
-      qwen4 "Balanced" "qwen4-35b-a3b-balanced" "65536" [
-        "--kv-init-cells"
-        "65536"
-      ]
+      # 7 GiB of experts are pinned in RAM. With a reserve of 12288 the engine
+      # locked the lookup table (10.7 GiB) on top, and a desktop of 17 GiB went
+      # into swap: the table stays on the drive.
+      qwen4 "Balanced" "qwen4-35b-a3b-balanced" "20000"
       // {
         name = "qwen4-balanced";
         port = 8196;
@@ -78,10 +82,7 @@ let
     (
       # The v3 pack (upstream, 2026-12-10): closer to Balanced than the first
       # Compact pack, and no longer wholly on the card.
-      qwen4 "Compact-v3" "qwen4-35b-a3b-compact" "65536" [
-        "--kv-init-cells"
-        "65536"
-      ]
+      qwen4 "Compact-v3" "qwen4-35b-a3b-compact" "12288"
       // {
         name = "qwen4-compact";
         port = 8197;
