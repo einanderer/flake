@@ -62,10 +62,10 @@ let
   # Unit strata-<name>.service serves model `id` on 127.0.0.1:<port>. The order
   # of this list is the units' After= order (see strataService).
   strataModels = [
+    # Both Qwen4 units: half the context, with the whole K/V mapped at the
+    # start. With the default the K/V grows into the space of the experts, and
+    # the engine died twice in a GPU page fault during that (docs/ai.md).
     (
-      # Half the context, with the whole K/V mapped at the start: the engine
-      # died twice in a GPU page fault while the K/V grew into the space of
-      # the experts (docs/ai.md). Compact has room for both and keeps 131072.
       qwen4 "Balanced" "qwen4-35b-a3b-balanced" "65536" [
         "--kv-init-cells"
         "65536"
@@ -76,7 +76,12 @@ let
       }
     )
     (
-      qwen4 "Compact" "qwen4-35b-a3b-compact" "131072" [ ]
+      # The v3 pack (upstream, 2026-12-10): closer to Balanced than the first
+      # Compact pack, and no longer wholly on the card.
+      qwen4 "Compact-v3" "qwen4-35b-a3b-compact" "65536" [
+        "--kv-init-cells"
+        "65536"
+      ]
       // {
         name = "qwen4-compact";
         port = 8197;
