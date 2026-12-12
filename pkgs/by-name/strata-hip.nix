@@ -93,15 +93,10 @@ stdenv.mkDerivation {
   # serve passes --ram-reserve-mib to strata-q4-lite only when an installed
   # component manifest reports engine 0.1.75 or newer. A source build has no
   # manifest; this engine is 0.1.75.2 and takes the flag.
-  #
-  # serve drops --kv-init-cells, which the engine takes: it is missing from
-  # the list of flags serve passes on (upstream PR #9147).
   postPatch = ''
     substituteInPlace terminal/strata_control/qwen4_family.py \
       --replace-fail 'STRATA_BUILD_FLAG_READY["ram_reserve"] = False' \
-                     'STRATA_BUILD_FLAG_READY["ram_reserve"] = True' \
-      --replace-fail 'STRATA_SERVE_FLAGS["--ram-reserve-mib"] = 1' \
-                     'STRATA_SERVE_FLAGS["--ram-reserve-mib"] = 1; STRATA_SERVE_FLAGS["--kv-init-cells"] = 1'
+                     'STRATA_BUILD_FLAG_READY["ram_reserve"] = True'
   '';
 
   buildPhase = ''

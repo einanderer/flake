@@ -28,11 +28,8 @@ let
     backend = "hip";
     lib_dirs = [ ];
   };
-  # Qwen4-35B-A3B .strata tier on strata-q4-lite.
-  #
-  # Half the context, with the whole K/V mapped at the start: with the default
-  # the K/V grows into the space of the experts, and the engine died twice in a
-  # GPU page fault during that (docs/ai.md).
+  # Qwen4-35B-A3B .strata tier on strata-q4-lite. The K/V is mapped as the
+  # conversation grows (the engine's default), up to 131072 tokens.
   #
   # ramReserve (--ram-reserve-mib): what the engine leaves to the rest of the
   # desktop. Without it, it plans all RAM but 2 GiB for pinned experts and the
@@ -47,9 +44,7 @@ let
         "--ple-gguf"
         "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf"
         "--max-ctx"
-        "65536"
-        "--kv-init-cells"
-        "65536"
+        "131072"
         "--kv"
         "int8"
         "--ram-reserve-mib"
