@@ -50,6 +50,16 @@
     ];
   };
 
+  fileSystems."/games/fast" = {
+    device = "/dev/disk/by-uuid/84135f66-7293-49fc-bb1a-0fdcccd45b04";
+    fsType = "ext4";
+    # nofail: a missing games disk must not stop the boot.
+    options = [
+      "noatime"
+      "nofail"
+    ];
+  };
+
   fileSystems."/mnt/SSDA" = {
     device = "/dev/disk/by-uuid/02E4AAD8E4AACD6B";
     fsType = "ntfs-3g";
