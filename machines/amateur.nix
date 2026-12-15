@@ -1,4 +1,5 @@
 {
+  config,
   pkgs,
   ...
 }:
@@ -26,6 +27,8 @@
     "coretemp"
     "it87"
   ];
+  # Out-of-tree it87: with the in-kernel driver the firmware keeps overriding SYS_FAN4 on the second chip (IT87952E).
+  boot.extraModulePackages = [ config.boot.kernelPackages.it87 ];
 
   fileSystems."/" = {
     device = "/dev/disk/by-uuid/91848f23-e272-42ff-8120-5d052957a589";
