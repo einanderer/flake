@@ -60,13 +60,24 @@
     ];
   };
 
-  fileSystems."/mnt/SSDA" = {
-    device = "/dev/disk/by-uuid/02E4AAD8E4AACD6B";
-    fsType = "ntfs-3g";
+  # /data: LUKS under btrfs. The key file lives on the encrypted root, so no second passphrase prompt.
+  environment.etc.crypttab.text = ''
+    data-a UUID=761d464d-65ac-47d4-ba76-20a2bcbf76d8 /var/lib/luks-keys/data.key luks,discard,nofail
+  '';
+
+  fileSystems."/data" = {
+    device = "/dev/disk/by-uuid/16aaa40e-0df9-4011-a00a-9206796d8b41";
+    fsType = "btrfs";
     options = [
-      "rw"
-      "uid=1000"
+      "noatime"
+      "compress=zstd"
+      "nofail"
     ];
+  };
+
+  services.btrfs.autoScrub = {
+    enable = true;
+    fileSystems = [ "/data" ];
   };
 
   fileSystems."/mnt/SSDB" = {
