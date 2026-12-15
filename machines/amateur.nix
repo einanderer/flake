@@ -60,9 +60,10 @@
     ];
   };
 
-  # /data: LUKS under btrfs. The key file lives on the encrypted root, so no second passphrase prompt.
+  # /data: btrfs RAID1 over two LUKS devices. The key file lives on the encrypted root, so no second passphrase prompt.
   environment.etc.crypttab.text = ''
     data-a UUID=761d464d-65ac-47d4-ba76-20a2bcbf76d8 /var/lib/luks-keys/data.key luks,discard,nofail
+    data-b UUID=31dce346-c993-4995-b54b-53fff3f9fb46 /var/lib/luks-keys/data.key luks,discard,nofail
   '';
 
   fileSystems."/data" = {
@@ -78,15 +79,6 @@
   services.btrfs.autoScrub = {
     enable = true;
     fileSystems = [ "/data" ];
-  };
-
-  fileSystems."/mnt/SSDB" = {
-    device = "/dev/disk/by-uuid/748A75CD8A758BFC";
-    fsType = "ntfs-3g";
-    options = [
-      "rw"
-      "uid=1000"
-    ];
   };
 
   fileSystems."/mnt/NVME1" = {
