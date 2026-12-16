@@ -60,6 +60,15 @@
     ];
   };
 
+  fileSystems."/games/bulk" = {
+    device = "/dev/disk/by-uuid/b4ae02c9-845d-42af-be13-f6f773489b19";
+    fsType = "ext4";
+    options = [
+      "noatime"
+      "nofail"
+    ];
+  };
+
   # /data: btrfs RAID1 over two LUKS devices. The key file lives on the encrypted root, so no second passphrase prompt.
   environment.etc.crypttab.text = ''
     data-a UUID=761d464d-65ac-47d4-ba76-20a2bcbf76d8 /var/lib/luks-keys/data.key luks,discard,nofail
@@ -79,15 +88,6 @@
   services.btrfs.autoScrub = {
     enable = true;
     fileSystems = [ "/data" ];
-  };
-
-  fileSystems."/mnt/NVME1" = {
-    device = "/dev/disk/by-uuid/CC78D29878D2811E";
-    fsType = "ntfs-3g";
-    options = [
-      "rw"
-      "uid=1000"
-    ];
   };
 
   networking.hostName = "amateur";
