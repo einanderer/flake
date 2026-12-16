@@ -61,20 +61,25 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 
 | Dev | Model | Size | Serial / WWN | Slot | Partitions |
 |---|---|---|---|---|---|
-| nvme0n1 | Crucial **T500** | **2 TB** (1.8 T) | redacted | `01:00.0` | p1 vfat `/boot` (1022 M), p2 LUKS→ext4 **`/`** (105.5 G) |
-| nvme1n1 | Micron **P2** | **1 TB** | redacted | `04:00.0` | p1 ntfs "Games" → `/mnt/NVME1` (309 G) |
-| nvme2n1 | Micron **P5 Plus** | **1 TB** | redacted | `05:00.0` | p1 vfat, p2 LUKS, p3 ntfs, p4 ntfs |
+| nvme0n1 | Crucial **T500** | **2 TB** (1.8 T) | redacted | `01:00.0` | p1 vfat `/boot` (1022 M), p2 LUKS→ext4 **`/`** |
+| nvme1n1 | Micron **P2** | **1 TB** | redacted | `04:00.0` | p1 ext4 "games-bulk" → `/games/bulk` |
+| nvme2n1 | Micron **P5 Plus** | **1 TB** | redacted | `05:00.0` | p1 ext4 "games-fast" → `/games/fast` |
 
 - All three NVMe are Micron `c0a9` family (T500/P2/P5) — NVMe-TCP / PCIe NVMe (block:nvme:pci)
 - Root FS: LUKS (UUID redacted) → ext4 (crypto root); boot vfat `/boot` (label redacted). The passphrase prompt waits without a time limit (`x-systemd.device-timeout=0` on `/`).
+- Games disks: one ext4 partition each, not encrypted, mounted `noatime,nofail`. A missing games disk does not stop the boot. The faster P5 Plus holds the Heroic library, the P2 the large Steam library.
 
 ### SATA (AHCI, AMD FCH)
 
 | Dev | Model (Micron/C0A9) | Size | Serial | Mount |
 |---|---|---|---|---|
-| sda | CT1000MX500SSD1 | 1 TB | redacted | p2 ntfs "more_Games" → `/mnt/SSDA` (284.8 G) |
-| sdb | CT1000MX500SSD1 | 1 TB | redacted | p2 ntfs "Daten" → `/mnt/SSDB` (317.8 G) |
+| sda | CT1000MX500SSD1 | 1 TB | redacted | p1 LUKS2 "data-b" → `/dev/mapper/data-b` |
+| sdb | CT1000MX500SSD1 | 1 TB | redacted | p1 LUKS2 "data-a" → `/dev/mapper/data-a` |
 
+- **`/data`**: btrfs RAID1 (data and metadata) over `data-a` and `data-b`, 932 G usable, mounted `noatime,compress=zstd,nofail`. `services.btrfs.autoScrub` scrubs it on a timer.
+- Unlock: `/etc/crypttab` opens both devices with the key file `/var/lib/luks-keys/data.key`. The file lives on the encrypted root and is not in this repo. Each device also has a passphrase slot; after a reinstall of `/` only the passphrase opens `/data`.
+- `sda`/`sdb` swap between boots. Identify the disks by LUKS label, not by device name.
+- No NTFS or Windows partition is left on this machine.
 - Both SATA on AMD FCH SATA controller (AHCI), slots `0b:00.0` (ata-1 / ata-2), `rev 51`
 
 ## USB I/O (ASM3241 USB 3.2 Gen 2 hub @ PCI 06:00.0)
