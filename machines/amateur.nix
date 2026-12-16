@@ -39,6 +39,7 @@
 
   boot.initrd.luks.devices."luks-483d78a4-d8f1-431f-a4ae-41bee539ad16" = {
     device = "/dev/disk/by-uuid/483d78a4-d8f1-431f-a4ae-41bee539ad16";
+    allowDiscards = true;
   };
 
   fileSystems."/boot" = {
