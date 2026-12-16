@@ -77,6 +77,7 @@ Local core deployment workstation (gaming, streaming, dev, AI, libvirt).
 | sdb | CT1000MX500SSD1 | 1 TB | redacted | p1 LUKS2 "data-a" → `/dev/mapper/data-a` |
 
 - **`/data`**: btrfs RAID1 (data and metadata) over `data-a` and `data-b`, 932 G usable, mounted `noatime,compress=zstd,nofail`. `services.btrfs.autoScrub` scrubs it on a timer.
+- Snapshots: snapper config `data` keeps 7 daily and 4 weekly snapshots under `/data/.snapshots`. List them with `snapper -c data list`. They protect against deleting a file by mistake, not against losing both disks.
 - Unlock: `/etc/crypttab` opens both devices with the key file `/var/lib/luks-keys/data.key`. The file lives on the encrypted root and is not in this repo. Each device also has a passphrase slot; after a reinstall of `/` only the passphrase opens `/data`.
 - `sda`/`sdb` swap between boots. Identify the disks by LUKS label, not by device name.
 - No NTFS or Windows partition is left on this machine.

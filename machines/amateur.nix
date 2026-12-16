@@ -91,6 +91,20 @@
     fileSystems = [ "/data" ];
   };
 
+  # Snapshots of /data: 7 daily and 4 weekly, older ones are removed.
+  services.snapper.configs.data = {
+    SUBVOLUME = "/data";
+    ALLOW_USERS = [ "anderer" ];
+    SYNC_ACL = true;
+    TIMELINE_CREATE = true;
+    TIMELINE_CLEANUP = true;
+    TIMELINE_LIMIT_HOURLY = 0;
+    TIMELINE_LIMIT_DAILY = 7;
+    TIMELINE_LIMIT_WEEKLY = 4;
+    TIMELINE_LIMIT_MONTHLY = 0;
+    TIMELINE_LIMIT_YEARLY = 0;
+  };
+
   networking.hostName = "amateur";
 
   anderer.profiles.workstation.enable = true;
