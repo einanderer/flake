@@ -193,6 +193,9 @@ let
         BindReadOnlyPaths = [ "${strataModelDir}:${strataServedDir}" ];
         # The engines lock the lookup table and pin experts in RAM.
         LimitMEMLOCK = "infinity";
+        # Out of memory: the kernel ends the engine before anything else. The
+        # next request starts it again.
+        OOMScoreAdjust = 1000;
         ExecStart =
           "${package}/bin/strata-server "
           + "--config ${if prepared then runConfig else configFile} "
@@ -212,6 +215,12 @@ let
 in
 {
   config = mkIf cfg.enable {
+    # core.nix has the kernel end the process that asks for memory when none
+    # is left. Beside an engine with 12 to 18 GiB that was the terminals, Steam
+    # and journald (2026-12-18) while the engine went on. Here the kernel picks
+    # by size and OOMScoreAdjust, which is the engine (units below).
+    boot.kernel.sysctl."vm.oom_kill_allocating_task" = mkIf cfg.ai (lib.mkForce 0);
+
     # llama.cpp in router mode: the unit names no model. Every GGUF in servedDir
     # is listed under its file name (without .gguf) and loaded on the first
     # request that names it. --models-max 1 keeps one model in VRAM at a time.
@@ -231,6 +240,8 @@ in
         # exist before start.
         BindReadOnlyPaths = [ "${modelDir}:${servedDir}" ];
         Environment = [ "LLAMA_CACHE=/var/cache/llama-cpp" ];
+        # Out of memory: the kernel ends the model server before anything else.
+        OOMScoreAdjust = 1000;
         Restart = "on-failure";
         RestartSec = "300";
         ExecStart =
