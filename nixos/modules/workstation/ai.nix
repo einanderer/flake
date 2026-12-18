@@ -18,9 +18,10 @@ let
   modelDir = "/home/anderer/llama-models";
   servedDir = "/var/lib/llama-cpp/gguf";
 
-  # Strata (packages.strata-hip): one server process per model. Same pattern as
-  # above: models in a plain directory in the home, bound read-only into the
-  # service's state directory.
+  # Strata: one server process per model, from packages.strata-bin (upstream's
+  # released engine) or packages.strata-hip (built from source). Same pattern
+  # as above: models in a plain directory in the home, bound read-only into
+  # the service's state directory.
   strataModelDir = "/home/anderer/strata-models";
   strataServedDir = "/var/lib/strata/models";
   strataBase = {
@@ -61,6 +62,44 @@ let
       qwen4_mtp_mode = "auto";
     };
   };
+  # Qwen4-35B-A3B .strata tier on the main engine of packages.strata-bin. The
+  # unit has Strata's setup code convert the tier before its first start and
+  # starts the engine with the arguments that code writes, plus extra_args
+  # (strataService, docs/ai.md).
+  qwen4Main = tier: id: {
+    inherit id;
+    package = packages.strata-bin;
+    # The model's Hugging Face tokenizer files, read by the conversion.
+    prepareTokenizer = "${strataServedDir}/qwen4-35b-a3b/tokenizer-hf";
+    config = strataBase // {
+      args = [
+        "--model"
+        "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-${tier}.strata"
+        "--ple-gguf"
+        "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf"
+        "--max-ctx"
+        "131072"
+        "--kv"
+        "int8"
+      ];
+      # The K/V past 32768 tokens of a conversation lies in pinned RAM, so the
+      # card holds the draft layer and 95 % of the experts.
+      extra_args = [
+        "--kv-resident"
+        "32768"
+      ];
+      model_name = id;
+      arch = "qwen4exp_q4_lite";
+      drafting = "off";
+      effort = "high";
+      thinking = "on";
+      ui_thinking_written = "on";
+      # Qwen's draft layer of 2026-12-07. "on": under "auto" Strata leaves it
+      # off on a 16 GB card, where the model writes 40 % faster with it.
+      qwen4_mtp = "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata";
+      qwen4_mtp_mode = "on";
+    };
+  };
   # Unit strata-<name>.service serves model `id` on 127.0.0.1:<port>. The order
   # of this list is the units' After= order (see strataService).
   strataModels = [
@@ -76,8 +115,8 @@ let
     )
     (
       # The v3 pack (upstream, 2026-12-10): closer to Balanced than the first
-      # Compact pack, and no longer wholly on the card.
-      qwen4 "Compact-v3" "qwen4-35b-a3b-compact" "12288"
+      # Compact pack.
+      qwen4Main "Compact-v3" "qwen4-35b-a3b-compact"
       // {
         name = "qwen4-compact";
         port = 8197;
@@ -114,6 +153,11 @@ let
       # finishes before the other starts; a unit is ordered after the ones
       # listed before it.
       earlier = lib.take (lib.lists.findFirstIndex (o: o.name == m.name) 0 strataModels) strataModels;
+      package = m.package or packages.strata-hip;
+      # A model of qwen4Main: converted and given its run config by
+      # strata-prepare before the server starts.
+      prepared = m ? prepareTokenizer;
+      runConfig = "/run/strata-${m.name}/config.json";
       configFile = pkgs.writeText "strata-${m.name}.json" (
         builtins.toJSON (m.config // { log = "/var/log/strata/${m.name}.log"; })
       );
@@ -133,7 +177,7 @@ let
         STRATA_HOME = "/var/lib/strata";
         # strata-q4-lite keeps the state at the end of each prompt, so a reply
         # that comes back in other tokens costs that reply, not the whole
-        # conversation (docs/ai.md). strata-inkling does not read it.
+        # conversation (docs/ai.md). Only strata-q4-lite reads it.
         STRATA_Q4_PROMPT_CKPT = "1";
       };
       serviceConfig = {
@@ -150,8 +194,19 @@ let
         # The engines lock the lookup table and pin experts in RAM.
         LimitMEMLOCK = "infinity";
         ExecStart =
-          "${packages.strata-hip}/bin/strata-server "
-          + "--config ${configFile} --host 127.0.0.1 --port ${toString m.port}";
+          "${package}/bin/strata-server "
+          + "--config ${if prepared then runConfig else configFile} "
+          + "--host 127.0.0.1 --port ${toString m.port}";
+      }
+      // lib.optionalAttrs prepared {
+        RuntimeDirectory = "strata-${m.name}";
+        # Converts the tier into /var/lib/strata/converted when that is not
+        # done yet (5 GB, two to three minutes) and writes the run config.
+        ExecStartPre =
+          "${package}/bin/strata-prepare --config ${configFile} "
+          + "--converted /var/lib/strata/converted "
+          + "--tokenizer ${m.prepareTokenizer} --out ${runConfig}";
+        TimeoutStartSec = 900;
       };
     };
 in
