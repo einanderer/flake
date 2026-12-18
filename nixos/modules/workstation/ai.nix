@@ -82,11 +82,15 @@ let
         "--kv"
         "int8"
       ];
-      # The K/V past 32768 tokens of a conversation lies in pinned RAM, so the
-      # card holds the draft layer and 95 % of the experts.
+      # The K/V past 32768 tokens of a conversation lies in pinned RAM, which
+      # leaves the card to the draft layer and the experts. The engine fills
+      # what is free at its start but 700 MiB; 2 GiB stay with the desktop, as
+      # with llama.cpp (--fit-target).
       extra_args = [
         "--kv-resident"
         "32768"
+        "--vram-reserve-mib"
+        "2048"
       ];
       model_name = id;
       arch = "qwen4exp_q4_lite";
