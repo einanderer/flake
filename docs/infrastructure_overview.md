@@ -65,6 +65,7 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
 | `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
 | `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
+| `strata-bin` | Upstream's released Strata engines for Radeon RX 6000 cards and `strata-server`, their OpenAI-compatible server; behind the `strata-*` units. See [ai.md](./ai.md). |
 
 ## 🤖 AI Stack
 

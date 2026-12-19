@@ -13,10 +13,10 @@ let
     pkgs.omp
   ];
   # Strata: one server process per model, from packages.strata-bin (upstream's
-  # released engine) or packages.strata-hip (built from source). The models are
-  # in a plain directory in the user's home, so they are managed without sudo.
-  # The services see it read-only at strataServedDir via BindReadOnlyPaths: the
-  # home is 0700, so the dynamic user cannot traverse to strataModelDir itself.
+  # released engines). The models are in a plain directory in the user's home,
+  # so they are managed without sudo. The services see it read-only at
+  # strataServedDir via BindReadOnlyPaths: the home is 0700, so the dynamic
+  # user cannot traverse to strataModelDir itself.
   strataModelDir = "/home/anderer/strata-models";
   strataServedDir = "/var/lib/strata/models";
   strataBase = {
@@ -24,46 +24,13 @@ let
     backend = "hip";
     lib_dirs = [ ];
   };
-  # Qwen4-35B-A3B .strata tier on strata-q4-lite. The K/V is mapped as the
-  # conversation grows (the engine's default), up to 131072 tokens.
+  # Qwen4-35B-A3B .strata tier on the main engine. The unit has Strata's setup
+  # code convert the tier before its first start and starts the engine with
+  # the arguments that code writes, plus extraArgs (strataService, docs/ai.md).
   #
-  # ramReserve (--ram-reserve-mib): what the engine leaves to the rest of the
-  # desktop. Without it, it plans all RAM but 2 GiB for pinned experts and the
-  # lookup table.
-  qwen4 = tier: id: ramReserve: {
+  # mtpMode: the draft layer "on", or "auto" for Strata's own choice.
+  qwen4 = tier: id: mtpMode: extraArgs: {
     inherit id;
-    config = strataBase // {
-      exe = "${packages.strata-hip}/bin/strata-q4-lite";
-      args = [
-        "--model"
-        "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-${tier}.strata"
-        "--ple-gguf"
-        "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-PLE-Q4.gguf"
-        "--max-ctx"
-        "131072"
-        "--kv"
-        "int8"
-        "--ram-reserve-mib"
-        ramReserve
-      ];
-      tokenizer = "${strataServedDir}/qwen4-35b-a3b/tokenizer";
-      model_name = id;
-      arch = "qwen4exp_q4_lite";
-      drafting = "off";
-      effort = "high";
-      thinking = "on";
-      ui_thinking_written = "on";
-      qwen4_mtp = "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-MTP.strata";
-      qwen4_mtp_mode = "auto";
-    };
-  };
-  # Qwen4-35B-A3B .strata tier on the main engine of packages.strata-bin. The
-  # unit has Strata's setup code convert the tier before its first start and
-  # starts the engine with the arguments that code writes, plus extra_args
-  # (strataService, docs/ai.md).
-  qwen4Main = tier: id: {
-    inherit id;
-    package = packages.strata-bin;
     # The model's Hugging Face tokenizer files, read by the conversion.
     prepareTokenizer = "${strataServedDir}/qwen4-35b-a3b/tokenizer-hf";
     config = strataBase // {
@@ -77,35 +44,30 @@ let
         "--kv"
         "int8"
       ];
-      # The K/V past 32768 tokens of a conversation lies in pinned RAM, which
-      # leaves the card to the draft layer and the experts. The engine fills
-      # what is free at its start but 700 MiB; 2 GiB stay with the desktop.
+      # The engine fills what is free on the card at its start but 700 MiB;
+      # 2 GiB stay with the desktop.
       extra_args = [
-        "--kv-resident"
-        "32768"
         "--vram-reserve-mib"
         "2048"
-      ];
+      ]
+      ++ extraArgs;
       model_name = id;
       arch = "qwen4exp_q4_lite";
       drafting = "off";
       effort = "high";
       thinking = "on";
       ui_thinking_written = "on";
-      # Qwen's draft layer of 2026-12-07. "on": under "auto" Strata leaves it
-      # off on a 16 GB card, where the model writes 40 % faster with it.
+      # Qwen's draft layer of 2026-12-07.
       qwen4_mtp = "${strataServedDir}/qwen4-35b-a3b/Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata";
-      qwen4_mtp_mode = "on";
+      qwen4_mtp_mode = mtpMode;
     };
   };
   # Unit strata-<name>.service serves model `id` on 127.0.0.1:<port>. The order
   # of this list is the units' After= order (see strataService).
   strataModels = [
     (
-      # 7 GiB of experts are pinned in RAM. With a reserve of 12288 the engine
-      # locked the lookup table (10.7 GiB) on top, and a desktop of 17 GiB went
-      # into swap: the table stays on the drive.
-      qwen4 "Balanced" "qwen4-35b-a3b-balanced" "20000"
+      # Strata's own arguments for the tier.
+      qwen4 "Balanced" "qwen4-35b-a3b-balanced" "auto" [ ]
       // {
         name = "qwen4-balanced";
         port = 8196;
@@ -113,8 +75,14 @@ let
     )
     (
       # The v3 pack (upstream, 2026-12-10): closer to Balanced than the first
-      # Compact pack.
-      qwen4Main "Compact-v3" "qwen4-35b-a3b-compact"
+      # Compact pack. The draft layer is "on": under "auto" Strata leaves it
+      # off on a 16 GB card, where the model writes 40 % faster with it. The
+      # K/V past 32768 tokens of a conversation lies in pinned RAM, which
+      # leaves the card to the draft layer and the experts.
+      qwen4 "Compact-v3" "qwen4-35b-a3b-compact" "on" [
+        "--kv-resident"
+        "32768"
+      ]
       // {
         name = "qwen4-compact";
         port = 8197;
@@ -125,7 +93,7 @@ let
       port = 8198;
       id = "inkling-2-mini-sq-10";
       config = strataBase // {
-        exe = "${packages.strata-hip}/bin/strata-inkling";
+        exe = "${packages.strata-bin}/libexec/strata-inkling/strata-inkling";
         args = [
           "--native"
           "${strataServedDir}/inkling-2-mini/Inkling-2-Mini-SQ-10.strata"
@@ -151,9 +119,9 @@ let
       # finishes before the other starts; a unit is ordered after the ones
       # listed before it.
       earlier = lib.take (lib.lists.findFirstIndex (o: o.name == m.name) 0 strataModels) strataModels;
-      package = m.package or packages.strata-hip;
-      # A model of qwen4Main: converted and given its run config by
-      # strata-prepare before the server starts.
+      package = packages.strata-bin;
+      # A Qwen4 tier: converted and given its run config by strata-prepare
+      # before the server starts.
       prepared = m ? prepareTokenizer;
       runConfig = "/run/strata-${m.name}/config.json";
       configFile = pkgs.writeText "strata-${m.name}.json" (
@@ -170,12 +138,8 @@ let
       environment = {
         # ROCm keeps its compiled-kernel cache in $HOME/.cache.
         HOME = "/var/cache/strata";
-        # strata-q4-lite keeps its expert usage profile here.
+        # Strata's own state stays in the state directory.
         STRATA_HOME = "/var/lib/strata";
-        # strata-q4-lite keeps the state at the end of each prompt, so a reply
-        # that comes back in other tokens costs that reply, not the whole
-        # conversation (docs/ai.md). Only strata-q4-lite reads it.
-        STRATA_Q4_PROMPT_CKPT = "1";
       };
       serviceConfig = {
         Type = "simple";
@@ -189,7 +153,7 @@ let
         # systemd performs this bind as root. Requires strataModelDir to exist
         # before start.
         BindReadOnlyPaths = [ "${strataModelDir}:${strataServedDir}" ];
-        # The engines lock the lookup table and pin experts in RAM.
+        # The engines pin K/V and experts in RAM.
         LimitMEMLOCK = "infinity";
         # Out of memory: the kernel ends the engine before anything else. The
         # next request starts it again.
@@ -202,7 +166,8 @@ let
       // lib.optionalAttrs prepared {
         RuntimeDirectory = "strata-${m.name}";
         # Converts the tier into /var/lib/strata/converted when that is not
-        # done yet (5 GB, two to three minutes) and writes the run config.
+        # done yet (Compact: 5 GB, two to three minutes) and writes the run
+        # config.
         ExecStartPre =
           "${package}/bin/strata-prepare --config ${configFile} "
           + "--converted /var/lib/strata/converted "
