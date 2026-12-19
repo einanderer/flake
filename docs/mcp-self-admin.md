@@ -39,7 +39,9 @@ as root; `switch -n` is only **build-only**.
   so flake rebuilds can't leave the MCP server pointing at a GC'd
   derivation.
 - Harness wiring: the server is registered under the name `self-admin`.
-  `.omp/mcp.json` in this repo is the working example (omp). This document
+  `.omp/mcp.json` in this repo is the working example for omp. Pi loads the
+  same wiring from `.pi/mcp.json` in this repo (trust-gated project wiring,
+  so the server only loads when Pi runs in this directory). This document
   names tools by their bare MCP name (`os_status`, `os_switch`, …); the
   prefix an agent sees in front of it depends on the harness.
 
@@ -48,9 +50,10 @@ as root; `switch -n` is only **build-only**.
   `nh os switch` delivers the new binary under the same path, and GC can
   never break the link.
 
-  The client timeout in `.omp/mcp.json` is 40 min (`timeout: 2400000`). The
-  server allows `os_build` 60 min, so the client cuts off a longer build
-  first.
+  The client timeout in `.omp/mcp.json` is 40 min (`timeout: 2400000`).
+  Pi's `.pi/mcp.json` uses the same 40 min in seconds (`timeout: 2400`).
+  The server allows `os_build` 60 min, so the client cuts off a longer
+  build first.
 
 ## Environment configuration
 

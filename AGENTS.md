@@ -10,6 +10,7 @@
   for the server and gate, and the `flake-nixos` skill for the exact sequence.
 - **If the `self-admin` MCP is unavailable:** do not run any `nh os` command via bash. Stop, and report the MCP error to the user.
 - **Naming:** the MCP server is `self-admin`; binary and package are `self-admin-mcp`. Docs name tools by their bare MCP name (`os_status`); the prefix in front of it depends on the harness.
+- **Harness wiring:** `.pi/mcp.json` (pi, trust-gated project wiring — the server only loads when Pi runs in this repo) and `.omp/mcp.json` (omp).
 - **Remote host (human with a TTY only):** `nh os switch .#HOSTNAME --target-host HOSTNAME`
   — asks for the remote sudo password on the local terminal (procedure in `docs/deployment.md`). The MCP server handles the local host only; agents must not run this (same TTY/sudo problem as local switch).
 - **Humans with a TTY only:** `nh os switch .` (sudo prompts for a password)

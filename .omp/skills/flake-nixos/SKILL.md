@@ -27,7 +27,9 @@ in front of it depends on the harness.
 ```
 
 The MCP server handles the local host only, and only if its name is in
-`NH_ADMIN_LOCAL_HOSTS` in `.omp/mcp.json` (currently `amateur`). Remote hosts
+`NH_ADMIN_LOCAL_HOSTS` in `.omp/mcp.json` (omp) and `.pi/mcp.json` (pi —
+trust-gated project wiring; the skills in `.omp/skills/` are loaded by Pi
+when this project is trusted) (currently `amateur`). Remote hosts
 are for humans only: agents must not run `nh` against them (see AGENTS.md,
 NixOS Management; procedure in `docs/deployment.md`).
 
