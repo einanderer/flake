@@ -12,16 +12,11 @@ let
     pkgs.pi-coding-agent
     pkgs.omp
   ];
-  # Plain directory in the user's home, so models are managed without sudo.
-  # The service sees it read-only at servedDir via BindReadOnlyPaths. The home
-  # is 0700, so the dynamic user cannot traverse to modelDir itself.
-  modelDir = "/home/anderer/llama-models";
-  servedDir = "/var/lib/llama-cpp/gguf";
-
   # Strata: one server process per model, from packages.strata-bin (upstream's
-  # released engine) or packages.strata-hip (built from source). Same pattern
-  # as above: models in a plain directory in the home, bound read-only into
-  # the service's state directory.
+  # released engine) or packages.strata-hip (built from source). The models are
+  # in a plain directory in the user's home, so they are managed without sudo.
+  # The services see it read-only at strataServedDir via BindReadOnlyPaths: the
+  # home is 0700, so the dynamic user cannot traverse to strataModelDir itself.
   strataModelDir = "/home/anderer/strata-models";
   strataServedDir = "/var/lib/strata/models";
   strataBase = {
@@ -84,8 +79,7 @@ let
       ];
       # The K/V past 32768 tokens of a conversation lies in pinned RAM, which
       # leaves the card to the draft layer and the experts. The engine fills
-      # what is free at its start but 700 MiB; 2 GiB stay with the desktop, as
-      # with llama.cpp (--fit-target).
+      # what is free at its start but 700 MiB; 2 GiB stay with the desktop.
       extra_args = [
         "--kv-resident"
         "32768"
@@ -170,10 +164,9 @@ let
       description = "Strata server for ${m.id} (started on demand by strata-idle-proxy)";
       # Not wanted by any target: strata-idle-proxy starts it.
       wantedBy = [ ];
-      # One model on the card at a time, llama.cpp included: starting this unit
-      # stops the others.
-      conflicts = [ "llama-cpp.service" ] ++ map strataUnit others;
-      after = [ "llama-cpp.service" ] ++ map strataUnit earlier;
+      # One model on the card at a time: starting this unit stops the others.
+      conflicts = map strataUnit others;
+      after = map strataUnit earlier;
       environment = {
         # ROCm keeps its compiled-kernel cache in $HOME/.cache.
         HOME = "/var/cache/strata";
@@ -193,7 +186,8 @@ let
         CacheDirectory = "strata";
         LogsDirectory = "strata";
         WorkingDirectory = "/var/lib/strata";
-        # Requires strataModelDir to exist before start (see llama-cpp above).
+        # systemd performs this bind as root. Requires strataModelDir to exist
+        # before start.
         BindReadOnlyPaths = [ "${strataModelDir}:${strataServedDir}" ];
         # The engines lock the lookup table and pin experts in RAM.
         LimitMEMLOCK = "infinity";
@@ -225,56 +219,6 @@ in
     # by size and OOMScoreAdjust, which is the engine (units below).
     boot.kernel.sysctl."vm.oom_kill_allocating_task" = mkIf cfg.ai (lib.mkForce 0);
 
-    # llama.cpp in router mode: the unit names no model. Every GGUF in servedDir
-    # is listed under its file name (without .gguf) and loaded on the first
-    # request that names it. --models-max 1 keeps one model in VRAM at a time.
-    systemd.services.llama-cpp = mkIf cfg.ai {
-      # Created so llama-idle-proxy can start it on demand; not wanted by any
-      # target, so it does not start at boot.
-      enable = true;
-      wantedBy = [ ];
-      serviceConfig = {
-        Type = "simple";
-        DynamicUser = true;
-        StateDirectory = "llama-cpp";
-        CacheDirectory = "llama-cpp";
-        WorkingDirectory = "/var/lib/llama-cpp";
-        # systemd performs this bind as root. The dynamic user cannot traverse
-        # /home/anderer, so the bind target is servedDir. Requires modelDir to
-        # exist before start.
-        BindReadOnlyPaths = [ "${modelDir}:${servedDir}" ];
-        Environment = [ "LLAMA_CACHE=/var/cache/llama-cpp" ];
-        # Out of memory: the kernel ends the model server before anything else.
-        OOMScoreAdjust = 1000;
-        Restart = "on-failure";
-        RestartSec = "300";
-        ExecStart =
-          "${packages.llama-cpp-prism}/bin/llama-server "
-          + "--models-dir ${servedDir} "
-          + "--models-preset ${servedDir}/presets.ini "
-          + "--models-max 1 --fit-target 2048 "
-          + "--flash-attn on --no-webui "
-          + "--host 127.0.0.1 --port 8081";
-      };
-    };
-
-    # Client-facing reverse proxy (127.0.0.1:8080). Starts llama-cpp.service on
-    # the first request (waits up to 90s for the load) and stops it after 300s
-    # idle, freeing GPU VRAM. Returns 503 while the backend is down or loading.
-    systemd.services.llama-idle-proxy = mkIf cfg.ai {
-      description = "Idle reverse proxy for llama-cpp (starts/stops backend on demand)";
-      wantedBy = [ "multi-user.target" ];
-      path = [ pkgs.systemd ];
-      serviceConfig = {
-        ExecStart =
-          "${packages.llama-idle-proxy}/bin/llama-idle-proxy "
-          + "--listen 127.0.0.1:8080 --backend 127.0.0.1:8081 "
-          + "--service llama-cpp.service --idle 300";
-        Restart = "on-failure";
-        RestartSec = "5s";
-      };
-    };
-
     # Strata: one unit per model, none started at boot.
     systemd.services.strata-qwen4-balanced = mkIf cfg.ai (
       strataService (builtins.elemAt strataModels 0)
@@ -285,10 +229,10 @@ in
     systemd.services.strata-inkling = mkIf cfg.ai (strataService (builtins.elemAt strataModels 2));
 
     # Client-facing proxy for Strata (127.0.0.1:8095). The request's "model"
-    # picks the unit; starting it stops the other Strata units and llama-cpp
-    # (Conflicts= above). A switch between Strata models waits for the running
-    # requests of the other model; Balanced takes over a minute to load, hence
-    # the longer startup wait. Stops the unit after 300s idle.
+    # picks the unit; starting it stops the other Strata units (Conflicts=
+    # above). A switch between models waits for the running requests of the
+    # other model; Balanced takes over a minute to load, hence the longer
+    # startup wait. Stops the unit after 300s idle.
     systemd.services.strata-idle-proxy = mkIf cfg.ai {
       description = "Idle reverse proxy for Strata (starts the model a request names, stops it when idle)";
       wantedBy = [ "multi-user.target" ];

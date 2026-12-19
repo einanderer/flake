@@ -1,39 +1,10 @@
 # AI Stack
 
-Local AI stack on the `amateur` workstation: a **llama.cpp** `llama-server` (ROCm build) and the **Strata** engines, both serving local models over an OpenAI-compatible API and sharing the one graphics card, and one custom **MCP** (Model Context Protocol) stdio server, `self-admin-mcp`, providing NixOS self-administration tools to the agent.
-
-## llama.cpp (`services.llama-cpp`)
-
-Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstation.ai` (enabled only on `amateur`).
-
-- Package: `packages.llama-cpp-prism` (PrismML fork, prebuilt ROCm 7.2 build, `llama-prism-b12232`). Upstream `pkgs.llama-cpp-rocm` refuses the PQ2_0 packing and the MTP head (unknown tensor type), so the fork is used for all models.
-- Mode: router (`--models-dir`). The unit names no model.
-- Model directory: `/home/anderer/llama-models`, in the user's home, so files are managed without sudo. The service sees it read-only at `/var/lib/llama-cpp/gguf` through `BindReadOnlyPaths`: `/home/anderer` is `0700`, so the dynamic user cannot traverse to the source path. Create it once with `mkdir ~/llama-models` before the first start, otherwise the bind fails.
-- Model IDs: every `*.gguf` in the directory is listed under its file name without `.gguf`. A model loads on the first request that names it (`model` field in the JSON body).
-- `presets.ini` in the same directory sets per-model flags (`[<model id>]` sections). It is not a GGUF and is not listed as a model.
-- `Ternary-Bonsai-2.5-27B-PQ2_0-mtp` loads with the fork. Its MTP head is inside the GGUF (`blk.64.nextn.*`), so the preset needs no draft file.
-- Bind: `127.0.0.1:8081` (localhost only, no firewall port). Clients use `127.0.0.1:8080`, which is `llama-idle-proxy` (see below).
-- On demand only: not started at boot. `llama-idle-proxy` starts it on the first request and stops it after 300 s idle to free VRAM.
-- OpenAI-compatible API under `/v1`.
-
-| Flag | Value | Why |
-| :--- | :--- | :--- |
-| `--models-dir` | `/var/lib/llama-cpp/gguf` | scanned on start (bind target of `~/llama-models`) |
-| `--models-preset` | `/var/lib/llama-cpp/gguf/presets.ini` | per-model flags: `ctx-size` for both models (57344 for the MTP model, 98304 for Q2_0); the MTP model also gets `spec-type = draft-mtp`, `spec-draft-n-max = 4` |
-| `--models-max` | `1` | one model in VRAM at a time; switching unloads the previous one |
-| `--flash-attn` | `on` | attention memory savings |
-| `--no-webui` | | no built-in web UI |
-| `--host` / `--port` | `127.0.0.1` / `8081` | localhost only; the proxy owns 8080 |
-
-Context size is set per model in the preset, not on the unit, and Pi's `contextWindow` in `models.json` names the same values. Left to itself, `--fit` chose a different context on each load (58368 to 58880 for the MTP model, 100864 to 117248 for Q2_0); the preset values sit just below the smallest. With the context fixed, `--fit` keeps its margin by moving layers to the CPU when the card is fuller than that.
-
-Not set, on purpose: KV cache type (llama.cpp default f16), aliases. Speculative decoding is set only per model in the preset. `--models-memory-margin` is not used: the fork's router rejects the flag.
-
-Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this repo and are edited by hand. They define provider `llama-cpp` with explicit model IDs at `http://127.0.0.1:8080/v1` and provider `strata` at `http://127.0.0.1:8095/v1` (both `openai-completions`). Pi's built-in llama.cpp provider is not used: it needs `/login`, and `/model` lists only models the router has already loaded.
+Local AI stack on the `amateur` workstation: the **Strata** engines, serving local models over an OpenAI-compatible API on the one graphics card, and one custom **MCP** (Model Context Protocol) stdio server, `self-admin-mcp`, providing NixOS self-administration tools to the agent.
 
 ## Strata (`strata-*.service`)
 
-[Strata](https://github.com/Niko1221/Strata) runs models that llama.cpp does not load (`.strata` packs). Configured in the same module, gated on the same option.
+[Strata](https://github.com/Niko1221/Strata) runs local models from `.strata` packs. Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstation.ai` (enabled only on `amateur`).
 
 - Packages. `packages.strata-bin` is upstream's release (0.2.33): the engine archive for the RX 6000 cards (`gfx1030`, with its own ROCm beside it, the interpreter and library paths set by `autoPatchelfHook`) and `strata-server`, the Python server that gives one engine an OpenAI-compatible API, from the same release's source. It serves Compact on the main `strata` engine. `packages.strata-hip` is the earlier build from source at a pinned commit against nixpkgs' ROCm, with the engines `strata-q4-lite` (Balanced) and `strata-inkling` (Inkling-2-Mini); it is in no binary cache, a change to it or to ROCm rebuilds it (three to four minutes).
 - One unit per model, because a Strata server holds one model. None starts at boot.
@@ -44,11 +15,12 @@ Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this 
 | `strata-qwen4-compact` | `qwen4-35b-a3b-compact` | 8197 | the v3 pack on the main engine: the draft layer and most of the experts on the card, the rest computed by the CPU from the file; 2 GiB of the card stay free |
 | `strata-inkling` | `inkling-2-mini-sq-10` | 8198 | everything on the card |
 
-- Clients use `127.0.0.1:8095`, a second `llama-idle-proxy` (`strata-idle-proxy.service`) with one `--route` per model: the `model` field of a request picks the unit. `GET /v1/models` lists the three IDs without starting anything; an unknown model gets 404.
-- One model on the card at a time: the three units and `llama-cpp.service` conflict with each other in systemd, so starting one stops the others. A request to `:8080` therefore ends a Strata model that is answering, and a request to `:8095` ends llama.cpp. Between two Strata models the proxy waits for the running requests of the other model before it switches.
+- Clients use `127.0.0.1:8095` (localhost only, no firewall port), which is `llama-idle-proxy` (`strata-idle-proxy.service`) with one `--route` per model: the `model` field of a request picks the unit. `GET /v1/models` lists the three IDs without starting anything; an unknown model gets 404. OpenAI-compatible API under `/v1`.
+- Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this repo and are edited by hand. They define provider `strata` at `http://127.0.0.1:8095/v1` (`openai-completions`) with the three model IDs.
+- One model on the card at a time: the three units conflict with each other in systemd, so starting one stops the others. The proxy waits for the running requests of the other model before it switches.
 - The proxy stops the unit after 300 s idle and waits up to 300 s for a start (Balanced takes over a minute to load). A unit that crashes is not restarted; the next request starts it.
-- Out of memory: the model servers run with `OOMScoreAdjust=1000` (the three Strata units and `llama-cpp.service`), and the module sets `vm.oom_kill_allocating_task` to 0 where `core.nix` sets 1. The kernel then picks its victim by size and that value, which is the engine; the request in flight fails and the next one starts the unit again. Not yet seen in a real out-of-memory case. With the value 1 the kernel ended whatever process asked for memory: on 2026-12-18, beside a test engine holding 17 GiB, that was three terminals, Steam, Sunshine and journald, and the engine went on.
-- Model directory: `/home/anderer/strata-models`, bound read-only to `/var/lib/strata/models` like the llama.cpp one. Create it before the first start. Layout: `qwen4-35b-a3b/` (the `.strata` packs `Qwen4-35B-A3B-Balanced.strata` and `Qwen4-35B-A3B-Compact-v3.strata`, `Qwen4-35B-A3B-PLE-Q4.gguf`, the draft layers `Qwen4-35B-A3B-MTP.strata` for Balanced and `Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata` (Qwen's update of 2026-12-07) for Compact, `tokenizer/`, `tokenizer-hf/`) and `inkling-2-mini/` (`Inkling-2-Mini-SQ-10.strata`, `dflash2.safetensors`, `tokenizer/`). Each `tokenizer/` is the directory Strata's tools convert from the model's Hugging Face tokenizer files (`vocab.json`, `merges.txt`, `chat_template.jinja`), not the raw files; `tokenizer-hf/` holds the raw files, which the conversion for the main engine reads.
+- Out of memory: the model servers run with `OOMScoreAdjust=1000`, and the module sets `vm.oom_kill_allocating_task` to 0 where `core.nix` sets 1. The kernel then picks its victim by size and that value, which is the engine; the request in flight fails and the next one starts the unit again. Not yet seen in a real out-of-memory case. With the value 1 the kernel ended whatever process asked for memory: on 2026-12-18, beside a test engine holding 17 GiB, that was three terminals, Steam, Sunshine and journald, and the engine went on.
+- Model directory: `/home/anderer/strata-models`, in the user's home, so files are managed without sudo. The services see it read-only at `/var/lib/strata/models` through `BindReadOnlyPaths`: `/home/anderer` is `0700`, so the dynamic user cannot traverse to the source path. Create it before the first start, otherwise the bind fails. Layout: `qwen4-35b-a3b/` (the `.strata` packs `Qwen4-35B-A3B-Balanced.strata` and `Qwen4-35B-A3B-Compact-v3.strata`, `Qwen4-35B-A3B-PLE-Q4.gguf`, the draft layers `Qwen4-35B-A3B-MTP.strata` for Balanced and `Qwen4-35B-A3B-MTP-ptq-e45bb9529f2e.strata` (Qwen's update of 2026-12-07) for Compact, `tokenizer/`, `tokenizer-hf/`) and `inkling-2-mini/` (`Inkling-2-Mini-SQ-10.strata`, `dflash2.safetensors`, `tokenizer/`). Each `tokenizer/` is the directory Strata's tools convert from the model's Hugging Face tokenizer files (`vocab.json`, `merges.txt`, `chat_template.jinja`), not the raw files; `tokenizer-hf/` holds the raw files, which the conversion for the main engine reads.
 - State: `/var/lib/strata` (the `strata-q4-lite` expert usage profile; `converted/`, the main engine's form of Compact, 5 GB), `/var/cache/strata` (ROCm's compiled kernels), `/var/log/strata/` (engine output, one file per unit: `qwen4-balanced.log`, `qwen4-compact.log`, `inkling.log`; the server's own lines are in the journal).
 - Run settings are in the module, written to a JSON run config per unit: context 131072, Qwen4 with int8 K/V, Balanced with the MTP draft file and `--ram-reserve-mib 20000`, Inkling with the DFlash 2 drafter and `--vram-reserve-mib 3072`. Without the RAM reserve `strata-q4-lite` plans all RAM but 2 GiB for pinned experts and the lookup table.
 - Compact runs on the main engine since 2026-12-18. The engine does not read a `.strata` pack as it is: `ExecStartPre` runs `strata-prepare` (`static/strata-prepare.py`), which has Strata's own setup code convert the pack into `/var/lib/strata/converted` (the dense part as a GGUF, an engine pack, the expert profile, the draft layer; the experts stay in the pack) and writes the run config to `/run/strata-qwen4-compact/config.json` with the arguments that code chooses plus the module's `extra_args`. The conversion takes two to three minutes at the first start and is skipped afterwards; a pack file that changed is converted again. To convert from scratch, stop the unit and remove `/var/lib/strata/converted/main/compact`.

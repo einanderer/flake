@@ -50,7 +50,7 @@ docs/         This documentation (infrastructure overview, deployment, hardware 
 | `hardware/` | CPU/GPU detection modules, ThinkPad per-model modules (t470s, x230) |
 | `network/` | `server-uplink`, `tentacle-edge`, `ttvpn` (WireGuard hub/client) |
 | `profiles/` | Workstation profiles: `workstation-base` (tz, boot, workstation role), `workstation-desktop`, `workstation-laptop` |
-| `workstation/` | GUI/dev role modules: `ai.nix` (llama.cpp server), audio, Bluetooth, boot, cursor, filesystems, fonts, gaming (streaming, Remote Play), nix, nvidia, programs, udev, uxplay, virtualisation, wayland |
+| `workstation/` | GUI/dev role modules: `ai.nix` (Strata model servers), audio, Bluetooth, boot, cursor, filesystems, fonts, gaming (streaming, Remote Play), nix, nvidia, programs, udev, uxplay, virtualisation, wayland |
 | `default/` | Self-administration: `nh-admin-gate` (sudo gate for `nh os switch`), `self-admin-mcp` (MCP binary on the stable system path) |
 | (top level) | `all.nix` (imports every module), `core.nix` (nix, nixpkgs, sops, nixos-version), `home.nix` (user + Home Manager), `secureboot.nix` (Lanzaboote), `nixpkgs.nix` (unfree allow-lists) |
 
@@ -61,15 +61,14 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | Package | Purpose |
 | :--- | :--- |
 | `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
-| `llama-cpp-prism` | PrismML fork of llama.cpp, ROCm build; the `llama-server` behind `services.llama-cpp`. See [ai.md](./ai.md). |
-| `llama-idle-proxy` | Reverse proxy in front of llama-server: starts the backend on first request, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8080, forwards to 127.0.0.1:8081. Configured in `nixos/modules/workstation/ai.nix`. |
+| `llama-idle-proxy` | Reverse proxy in front of the Strata servers: starts the unit of the model a request names, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8095. Configured in `nixos/modules/workstation/ai.nix`. |
 | `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
 | `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
 | `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
 
 ## 🤖 AI Stack
 
-Local AI stack on the `amateur` workstation: **llama.cpp** (ROCm build of `llama-server`) with tuned server flags, and the **MCP (Model Context Protocol)** stdio server `self-admin-mcp`, built in `pkgs/by-name/`. The `ddg-mcp` and `whisper-mcp` packages were removed in `4d9fd6f`.
+Local AI stack on the `amateur` workstation: the **Strata** model servers, started on demand, and the **MCP (Model Context Protocol)** stdio server `self-admin-mcp`, built in `pkgs/by-name/`. The `ddg-mcp` and `whisper-mcp` packages were removed in `4d9fd6f`.
 
 Configured in `nixos/modules/workstation/ai.nix`, `machines/amateur.nix`. Details, env-var rationale, and the MCP packages: **[ai.md](./ai.md)**.
 
