@@ -23,6 +23,15 @@ in
           "bluez5.enable-hw-volume" = true;
         };
       };
+      # HDMI/DP sinks: monitor needs ~3 s to re-lock once the PCM is closed.
+      wireplumber.extraConfig."51-hdmi-no-suspend" = {
+        "monitor.alsa.rules" = [
+          {
+            matches = [ { "node.name" = "~alsa_output.*hdmi.*"; } ];
+            actions.update-props."session.suspend-timeout-seconds" = 0;
+          }
+        ];
+      };
       extraConfig = {
         pipewire."90-networking" = {
           "context.modules" = [
