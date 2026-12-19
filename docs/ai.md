@@ -6,7 +6,7 @@ Local AI stack on the `amateur` workstation: the **Strata** engines, serving loc
 
 [Strata](https://github.com/Niko1221/Strata) runs local models from `.strata` packs. Configured in `nixos/modules/workstation/ai.nix`, gated on `anderer.os.workstation.ai` (enabled only on `amateur`).
 
-- Packages. `packages.strata-bin` is upstream's release (0.2.33): the engine archive for the RX 6000 cards (`gfx1030`, with its own ROCm beside it, the interpreter and library paths set by `autoPatchelfHook`) and `strata-server`, the Python server that gives one engine an OpenAI-compatible API, from the same release's source. It serves Compact on the main `strata` engine. `packages.strata-hip` is the earlier build from source at a pinned commit against nixpkgs' ROCm, with the engines `strata-q4-lite` (Balanced) and `strata-inkling` (Inkling-2-Mini); it is in no binary cache, a change to it or to ROCm rebuilds it (three to four minutes).
+- Packages. `packages.strata-bin` is upstream's release (0.2.35): the engine archive for the RX 6000 cards (`gfx1030`, with its own ROCm beside it, the interpreter and library paths set by `autoPatchelfHook`) and `strata-server`, the Python server that gives one engine an OpenAI-compatible API, from the same release's source. It serves Compact on the main `strata` engine. `packages.strata-hip` is the earlier build from source at a pinned commit against nixpkgs' ROCm, with the engines `strata-q4-lite` (Balanced) and `strata-inkling` (Inkling-2-Mini); it is in no binary cache, a change to it or to ROCm rebuilds it (three to four minutes).
 - One unit per model, because a Strata server holds one model. None starts at boot.
 
 | Unit | Model ID | Backend port | Placement on the 16 GB card |

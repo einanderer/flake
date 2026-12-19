@@ -14,11 +14,11 @@
 # from the same release's source. strata-prepare converts a .strata tier for
 # that engine (static/strata-prepare.py).
 let
-  version = "0.2.33";
-  engineVersion = "0.1.83";
+  version = "0.2.35";
+  engineVersion = "0.1.85";
   engine = fetchurl {
     url = "https://github.com/Niko1221/Strata/releases/download/v${version}/strata-q4-lite-${engineVersion}-linux-x86_64-hip-rx6000.tar.gz";
-    hash = "sha256-QQdXWvg2eefc5Hvbson4ghpP831UI/SBNyjpXXiYa50=";
+    hash = "sha256-xAlYIIDse2yELH3eFf9/zZnDRDh70cKXXTXK0gczZ7E=";
   };
   # terminal/requirements.txt, in nixpkgs' versions.
   pythonEnv = python3.withPackages (
@@ -44,7 +44,7 @@ stdenv.mkDerivation {
     owner = "Niko1221";
     repo = "Strata";
     tag = "v${version}";
-    hash = "sha256-FDaoW9R0OmXOpItJUHw4pEuYBhMrSedDLF4ggmIyowU=";
+    hash = "sha256-bp+aKZLT3U07ir1NUPDi9M4LKriXSrNRis7QZAyBzLk=";
   };
 
   nativeBuildInputs = [
