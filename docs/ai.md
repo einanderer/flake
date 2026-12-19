@@ -15,7 +15,7 @@ Local AI stack on the `amateur` workstation: the **Strata** engines, serving loc
 | `strata-qwen4-compact` | `qwen4-35b-a3b-compact` | 8197 | the v3 pack on the main engine: the draft layer and most of the experts on the card, the rest computed by the CPU from the file; 2 GiB of the card stay free |
 | `strata-inkling` | `inkling-2-mini-sq-10` | 8198 | everything on the card |
 
-- Clients use `127.0.0.1:8095` (localhost only, no firewall port), which is `llama-idle-proxy` (`strata-idle-proxy.service`) with one `--route` per model: the `model` field of a request picks the unit. `GET /v1/models` lists the three IDs without starting anything; an unknown model gets 404. OpenAI-compatible API under `/v1`.
+- Clients use `127.0.0.1:8095` (localhost only, no firewall port), which is `packages.strata-idle-proxy` (`strata-idle-proxy.service`) with one `--route` per model: the `model` field of a request picks the unit. `GET /v1/models` lists the three IDs without starting anything; an unknown model gets 404. OpenAI-compatible API under `/v1`.
 - Pi reads `~/.pi/agent/models.json` and `settings.json`, which live outside this repo and are edited by hand. They define provider `strata` at `http://127.0.0.1:8095/v1` (`openai-completions`) with the three model IDs.
 - One model on the card at a time: the three units conflict with each other in systemd, so starting one stops the others. The proxy waits for the running requests of the other model before it switches.
 - The proxy stops the unit after 300 s idle and waits up to 300 s for a start (Balanced takes over a minute to load). A unit that crashes is not restarted; the next request starts it.

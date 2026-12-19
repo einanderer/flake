@@ -61,11 +61,11 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | Package | Purpose |
 | :--- | :--- |
 | `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
-| `llama-idle-proxy` | Reverse proxy in front of the Strata servers: starts the unit of the model a request names, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8095. Configured in `nixos/modules/workstation/ai.nix`. |
 | `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
 | `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
 | `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
 | `strata-bin` | Upstream's released Strata engines for Radeon RX 6000 cards and `strata-server`, their OpenAI-compatible server; behind the `strata-*` units. See [ai.md](./ai.md). |
+| `strata-idle-proxy` | Reverse proxy in front of the Strata servers: starts the unit of the model a request names, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8095. Configured in `nixos/modules/workstation/ai.nix`. |
 
 ## 🤖 AI Stack
 

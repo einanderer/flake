@@ -204,7 +204,7 @@ in
       path = [ pkgs.systemd ];
       serviceConfig = {
         ExecStart =
-          "${packages.llama-idle-proxy}/bin/llama-idle-proxy "
+          "${packages.strata-idle-proxy}/bin/strata-idle-proxy "
           + "--listen 127.0.0.1:8095 "
           + lib.concatMapStringsSep " " (
             m: "--route ${m.id}=${strataUnit m}=127.0.0.1:${toString m.port}"

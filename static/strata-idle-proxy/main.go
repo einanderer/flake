@@ -1,17 +1,12 @@
-// llama-idle-proxy: reverse proxy in front of a model server that starts the
-// backend on first request and stops it after an idle timeout, so the GPU
-// VRAM is only occupied while the model is actually in use.
+// strata-idle-proxy: reverse proxy in front of model servers that hold one
+// model each. It starts the server a request needs and stops it after an idle
+// timeout, so the GPU VRAM is only occupied while a model is actually in use.
 //
-// Single backend (llama-server in router mode): the proxy listens on --listen
-// (what clients already target, 127.0.0.1:8080) and forwards to --backend
-// (127.0.0.1:8081). It manages the systemd service --service via
-// `systemctl start/stop`.
-//
-// Routed backends (servers that hold one model each): every
-// --route MODEL=SERVICE=BACKEND names the service and address that serve
-// MODEL. The request's JSON "model" field picks the route. The services are
-// expected to conflict with each other in systemd, so starting one stops the
-// others; a switch waits until the requests of the other route have finished.
+// Every --route MODEL=SERVICE=BACKEND names the systemd service and address
+// that serve MODEL; the proxy manages the service via `systemctl start/stop`.
+// The request's JSON "model" field picks the route. The services are expected
+// to conflict with each other in systemd, so starting one stops the others; a
+// switch waits until the requests of the other route have finished.
 package main
 
 import (
@@ -52,9 +47,7 @@ func (f *routeFlags) Set(v string) error {
 }
 
 var (
-	listenAddr = flag.String("listen", "127.0.0.1:8080", "address to listen on (client-facing)")
-	backend    = flag.String("backend", "127.0.0.1:8081", "backend address (single-backend mode)")
-	svcName    = flag.String("service", "llama-cpp.service", "systemd service to manage (single-backend mode)")
+	listenAddr = flag.String("listen", "127.0.0.1:8095", "address to listen on (client-facing)")
 	idleSec    = flag.Int("idle", 300, "stop backend after this many seconds without requests")
 	startupSec = flag.Int("startup", 90, "max seconds to wait for backend readiness")
 	routes     routeFlags
@@ -204,18 +197,15 @@ func apiError(w http.ResponseWriter, status int, msg string) {
 func listModels(w http.ResponseWriter) {
 	data := []map[string]any{}
 	for _, rt := range routes {
-		data = append(data, map[string]any{"id": rt.model, "object": "model", "owned_by": "llama-idle-proxy"})
+		data = append(data, map[string]any{"id": rt.model, "object": "model", "owned_by": "strata-idle-proxy"})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": data})
 }
 
-// pickRoute returns the route a request belongs to. With --route flags that is
-// the route of the body's "model"; the body is read and put back for the proxy.
-func pickRoute(r *http.Request, routed bool) (*route, error) {
-	if !routed {
-		return routes[0], nil
-	}
+// pickRoute returns the route of the request body's "model"; the body is read
+// and put back for the proxy.
+func pickRoute(r *http.Request) (*route, error) {
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		return nil, fmt.Errorf("reading the request body: %v", err)
@@ -236,11 +226,10 @@ func pickRoute(r *http.Request, routed bool) (*route, error) {
 }
 
 func main() {
-	flag.Var(&routes, "route", "MODEL=SERVICE=BACKEND: serve MODEL from BACKEND, managed as SERVICE (repeatable; replaces --backend/--service)")
+	flag.Var(&routes, "route", "MODEL=SERVICE=BACKEND: serve MODEL from BACKEND, managed as SERVICE (repeatable)")
 	flag.Parse()
-	routed := len(routes) > 0
-	if !routed {
-		routes = routeFlags{{service: *svcName, backend: *backend}}
+	if len(routes) == 0 {
+		log.Fatal("no --route given")
 	}
 	for _, rt := range routes {
 		backendURL, err := url.Parse("http://" + rt.backend)
@@ -256,7 +245,7 @@ func main() {
 				http.Error(w, "backend error", http.StatusBadGateway)
 			},
 		}
-		log.Printf("llama-idle-proxy: %s -> %s (service=%s model=%q idle=%ds)",
+		log.Printf("strata-idle-proxy: %s -> %s (service=%s model=%q idle=%ds)",
 			*listenAddr, rt.backend, rt.service, rt.model, *idleSec)
 	}
 
@@ -269,11 +258,11 @@ func main() {
 	}()
 
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if routed && r.Method == http.MethodGet && (r.URL.Path == "/v1/models" || r.URL.Path == "/models") {
+		if r.Method == http.MethodGet && (r.URL.Path == "/v1/models" || r.URL.Path == "/models") {
 			listModels(w)
 			return
 		}
-		rt, err := pickRoute(r, routed)
+		rt, err := pickRoute(r)
 		if err != nil {
 			apiError(w, http.StatusNotFound, err.Error())
 			return
