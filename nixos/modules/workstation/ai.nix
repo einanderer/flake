@@ -44,8 +44,8 @@ let
         "--kv"
         "int8"
       ];
-      # The engine fills what is free on the card at its start but 700 MiB;
-      # 2 GiB stay with the desktop.
+      # --vram-reserve-mib 2048 for the desktop; the card is full with the
+      # model loaded all the same (docs/ai.md).
       extra_args = [
         "--vram-reserve-mib"
         "2048"
