@@ -38,6 +38,10 @@
   anderer.profiles.workstation.enable = true;
   anderer.profiles.workstationLaptop.enable = true;
 
+  # Self-administration through the MCP server.
+  anderer.security.nhAdminGate.enable = true;
+  anderer.mcp.selfAdminMcp.enable = true;
+
   anderer.network.ttvpn = {
     enable = true;
     privateKeyFile = config.sops.secrets.ttvpn-private.path;
