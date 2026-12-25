@@ -53,6 +53,13 @@ in
       };
     };
 
+    # D-Bus starts fnott on the first notification of any session; other
+    # sessions bring their own notification daemon.
+    systemd.user.services.fnott.Unit.ConditionEnvironment = lib.mkForce [
+      "WAYLAND_DISPLAY"
+      "XDG_CURRENT_DESKTOP=sway"
+    ];
+
     programs.fuzzel = {
       enable = true;
       settings = {

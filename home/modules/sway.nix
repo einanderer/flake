@@ -128,12 +128,23 @@
       enable = true;
     };
 
+    # swayosd and wpaperd run in the sway session only; other sessions bring
+    # their own OSD and wallpaper.
     systemd.user.services.swayosd = {
       Unit.PartOf = [
         "wayland-session@sway.target"
         "sway-session.target"
       ];
+      Install.WantedBy = lib.mkForce [
+        "wayland-session@sway.target"
+        "sway-session.target"
+      ];
     };
+
+    systemd.user.services.wpaperd.Install.WantedBy = lib.mkForce [
+      "wayland-session@sway.target"
+      "sway-session.target"
+    ];
 
     services.wpaperd = {
       enable = true;

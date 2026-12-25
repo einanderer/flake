@@ -73,7 +73,12 @@ in
         PartOf = [ "lock.target" ];
         After = [ "lock.target" ];
         OnSuccess = [ "unlock.target" ];
-        ConditionEnvironment = [ "WAYLAND_DISPLAY" ];
+        # lock.target is reached in every session; other sessions bring their
+        # own locker.
+        ConditionEnvironment = [
+          "WAYLAND_DISPLAY"
+          "XDG_CURRENT_DESKTOP=sway"
+        ];
       };
       Service = {
         Type = "forking";
