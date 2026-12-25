@@ -83,6 +83,7 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
     - Monospace: `CommitMono`
     - Sans-Serif: `Inter`
     - Serif: `Noto Serif`
+- **Desktop sessions:** greetd with tuigreet lists the sessions (F3). Every workstation has sway (through UWSM) with waybar, fnott, swayosd, wpaperd and swaylock. Hosts that set `anderer.os.workstation.niri` (`trolllollo`) also have niri with the noctalia shell (`home/modules/niri.nix`). Each of those services starts in its own session only; shikane, fuzzel and wleave are shared.
 - **Terminal:** `tmux` (configured), `btop`/`bottom` (monitoring), `eza` (ls replacement).
 - **Editor:** [nixvim](https://github.com/nix-community/nixvim) (built as `packages.nvim` with the shared `home/nixvim/` module set).
 
