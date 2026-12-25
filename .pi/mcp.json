@@ -6,7 +6,7 @@
       "timeout": 2400,
       "env": {
         "NH_ADMIN_FLAKE_DIR": "/home/anderer/flake",
-        "NH_ADMIN_LOCAL_HOSTS": "amateur",
+        "NH_ADMIN_LOCAL_HOSTS": "amateur trolllollo",
         "NH_ADMIN_GATE": "/run/current-system/sw/bin/nh-admin-gate"
       },
       "description": "Local NixOS self-administration: status, build, dry-run, gated switch/rollback via nh"
