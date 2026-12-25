@@ -1,6 +1,6 @@
 # AI Stack
 
-Local AI stack on the `amateur` workstation: the **Strata** engines, serving local models over an OpenAI-compatible API on the one graphics card, and one custom **MCP** (Model Context Protocol) stdio server, `self-admin-mcp`, providing NixOS self-administration tools to the agent.
+Local AI stack: the **Strata** engines on the `amateur` workstation, serving local models over an OpenAI-compatible API on the one graphics card, and one custom **MCP** (Model Context Protocol) stdio server, `self-admin-mcp`, providing NixOS self-administration tools to the agent on `amateur` and `trolllollo`.
 
 ## Strata (`strata-*.service`)
 

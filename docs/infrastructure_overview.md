@@ -69,9 +69,9 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 
 ## 🤖 AI Stack
 
-Local AI stack on the `amateur` workstation: the **Strata** model servers, started on demand, and the **MCP (Model Context Protocol)** stdio server `self-admin-mcp`, built in `pkgs/by-name/`. The `ddg-mcp` and `whisper-mcp` packages were removed in `4d9fd6f`.
+Local AI stack: the **Strata** model servers on the `amateur` workstation, started on demand, and the **MCP (Model Context Protocol)** stdio server `self-admin-mcp`, built in `pkgs/by-name/` and enabled on `amateur` and `trolllollo`. The `ddg-mcp` and `whisper-mcp` packages were removed in `4d9fd6f`.
 
-Configured in `nixos/modules/workstation/ai.nix`, `machines/amateur.nix`. Details, env-var rationale, and the MCP packages: **[ai.md](./ai.md)**.
+Configured in `nixos/modules/workstation/ai.nix`, `machines/amateur.nix` and `machines/trolllollo.nix`. Details, env-var rationale, and the MCP packages: **[ai.md](./ai.md)**.
 
 ## 🎨 Shared Configurations
 
