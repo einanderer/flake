@@ -19,17 +19,18 @@ build sees it. Changes to tracked files count without a commit.
 
 | Host | Who | Command | Elevation |
 | :--- | :--- | :--- | :--- |
-| `amateur` | agent | MCP tools `os_status` → `os_dryrun` → `os_switch` | `nh-admin-gate`, no password |
-| `amateur` | human | `nh os switch .` | `sudo`, password prompt |
+| `amateur`, `trolllollo` | agent, on the host | MCP tools `os_status` → `os_dryrun` → `os_switch` | `nh-admin-gate`, no password |
+| `amateur`, `trolllollo` | human, on the host | `nh os switch .` | `sudo`, password prompt |
 | `trolllollo`, `bettenlager`, `tentacle`, `odroid` | human, on `amateur` | `nh os switch .#<host> --target-host <host>` | `sudo` on the target, password asked locally |
 | `server` | nobody | not deployed | |
 
-Every deploy starts in `/home/anderer/flake` on `amateur`. `nh`
-(nix-community/nh) replaces `nixos-rebuild`. It is installed on workstations
-only (`programs.nh.enable` in `nixos/modules/workstation/programs.nix`), so
-`tentacle` has no `nh` and is only ever a target.
+A local deploy starts in `/home/anderer/flake` on the host itself, a remote
+one in the same directory on `amateur`. `nh` (nix-community/nh) replaces
+`nixos-rebuild`. It is installed on workstations only (`programs.nh.enable`
+in `nixos/modules/workstation/programs.nix`), so `tentacle` has no `nh` and
+is only ever a target.
 
-## Local switch (`amateur`)
+## Local switch (`amateur`, `trolllollo`)
 
 `nh os switch` (checked against nh 4.5.2):
 

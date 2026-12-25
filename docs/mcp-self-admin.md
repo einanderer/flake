@@ -31,8 +31,8 @@ as root; `switch -n` is only **build-only**.
 - **Stable install (GC-proof)**: the NixOS module
   `nixos/modules/default/self-admin-mcp.nix` (option
   `anderer.mcp.selfAdminMcp.enable`, default `false`, enabled in
-  `machines/amateur.nix`) puts the package into
-  `environment.systemPackages`, so the binary lives at
+  `machines/amateur.nix` and `machines/trolllollo.nix`) puts the package
+  into `environment.systemPackages`, so the binary lives at
   `/run/current-system/sw/bin/self-admin-mcp` — the same mechanism as
   `nh-admin-gate` (`nixos/modules/default/nh-admin-gate.nix`). Harness
   configs reference that stable path, never a volatile `/nix/store` path,
@@ -68,7 +68,9 @@ All config is env-driven; empty defaults make the server read-only.
 
 A host argument must be empty or the local host name, and the local host
 name must be in `NH_ADMIN_LOCAL_HOSTS` (exact match); anything else is
-rejected inside the server before `nh` is ever spawned.
+rejected inside the server before `nh` is ever spawned. The checked-in
+wiring lists `amateur` and `trolllollo`, so each of them can switch itself
+and nothing else.
 
 The server starts `nh` with only `USER`, `LOCALE_ARCHIVE`, `PATH`, `NIX_PATH`,
 `HOME` and `TMPDIR` from its own environment. `nh` passes parts of its
@@ -140,7 +142,7 @@ named `nixos-system-<host>-*`), not its content:
   escaping — store paths injected via `@BASH@`/`@NIX@`/`@JQ@`/`@ENV@`/
   `@READLINK@`). It looks nothing up through `PATH`.
 - Activation: option `anderer.security.nhAdminGate.enable` (default `false`,
-  enabled in `machines/amateur.nix`) in
+  enabled in `machines/amateur.nix` and `machines/trolllollo.nix`) in
   `nixos/modules/default/nh-admin-gate.nix` installs a single
   `security.sudo-rs.extraRules` entry: user `anderer`, host `ALL`, option
   `NOPASSWD`, command = `/run/current-system/sw/bin/nh-admin-gate`, the

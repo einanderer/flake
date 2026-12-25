@@ -22,9 +22,9 @@ for host inventory and repo layout.
 One `ask` call, two questions (both required):
 
 1. **Host**
-   - `amateur` — local desktop, **MCP-managed**
+   - `amateur` — local desktop, **MCP-managed** when the agent runs on it
    - `tentacle` — Hetzner VPS (VPN gateway)
-   - `trolllollo` — notebook
+   - `trolllollo` — notebook, **MCP-managed** when the agent runs on it
    - `bettenlager` — notebook
    - `odroid` — Odroid C2 (Home Assistant kiosk)
 2. **Action**
@@ -36,7 +36,10 @@ One `ask` call, two questions (both required):
 
 ## Step 2 — route by host
 
-### `amateur` (MCP-managed)
+### The local host (`amateur` or `trolllollo`, MCP-managed)
+
+`os_status` names the local host (`host`) and the hosts the server may
+switch (`local_allowlist`).
 
 | Action | Tool sequence |
 |---|---|
@@ -54,10 +57,10 @@ One `ask` call, two questions (both required):
 - **After every mutation**: verify via `os_status` (latest == current, boot
   default updated). Never report a mutation as done without that read-back.
 
-### Other hosts (tentacle, trolllollo, bettenlager, odroid)
+### Every other host
 
-The `self-admin` server handles the local host only (`amateur`). The agent does not run
-any `nh` command for these hosts, not even `build`. Tell the user the operation is
+The `self-admin` server handles the local host only. The agent does not run
+any `nh` command for another host, not even `build`. Tell the user the operation is
 not possible headlessly and that they run it in their own interactive terminal;
 the remote commands are in AGENTS.md (NixOS Management). Do not run them yourself.
 

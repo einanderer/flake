@@ -31,7 +31,7 @@ Source: `flake.nix`, block `inputs`.
 5. **Dedup check.** Exactly one nixpkgs node may exist in the lock:
    `jq -r '.nodes | keys[] | select(startswith("nixpkgs"))' flake.lock`
    Expected output: `nixpkgs` only (verified on the current lock). A `nixpkgs_2` or higher means a second nixpkgs was pulled in, usually a missing `follows`. Fix it in `flake.nix` before committing; after a full-update commit, revert it first (step 8).
-6. **Build and dry-run through the MCP.** Only for `amateur`, the one host the local `self-admin` server may switch:
+6. **Build and dry-run through the MCP.** Only for the local host, and only if the `self-admin` server may switch it (`amateur`, `trolllollo`):
    - `os_build` (build only, no root).
    - `os_dryrun` (activation preview, nothing applied).
    For other hosts: report that the human must check them with `nh` on a TTY. Agents do not run `nh` against remote hosts (AGENTS.md).
@@ -41,7 +41,7 @@ Source: `flake.nix`, block `inputs`.
 ## Pitfalls
 
 - Flakes evaluate tracked files only. A new file in the flake needs `git add` before `nix flake check`.
-- A `nixpkgs` bump changes all six hosts (`amateur`, `bettenlager`, `odroid`, `server`, `tentacle`, `trolllollo`). Check at least `amateur` with the dry-run.
+- A `nixpkgs` bump changes all six hosts (`amateur`, `bettenlager`, `odroid`, `server`, `tentacle`, `trolllollo`). Check at least the local host with the dry-run.
 - `stylix`, `nixvim` and `lanzaboote` are coupled to `nixpkgs`. Updating `nixpkgs` alone can break them. Run `nix flake check --no-build` after every `nixpkgs` bump.
 - `lanzaboote` follows `master`. Its changes are not pinned to a release.
 
