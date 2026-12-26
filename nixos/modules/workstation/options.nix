@@ -14,7 +14,6 @@ in
   options.anderer.os.workstation = {
     enable = mkEnableOption "${config.anderer.home.user} workstation";
     battery = mkEnableOption "machine has battery";
-    niri = mkEnableOption "the niri session with the noctalia shell, selectable next to sway";
     libvirt = mkOption {
       type = types.bool;
       description = "libvirtd";

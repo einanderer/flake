@@ -61,12 +61,6 @@ in
       extraPackages = [ ];
     };
 
-    programs.niri = lib.mkIf cfg.niri {
-      enable = true;
-      # File chooser through the gtk portal, as in the sway session.
-      useNautilus = false;
-    };
-
     qt = {
       enable = true;
       platformTheme = "qt5ct";

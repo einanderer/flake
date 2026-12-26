@@ -69,7 +69,6 @@
 
   anderer.os.workstation = {
     ai = false;
-    niri = true;
     gaming = {
       enable = true;
       remotePlay.enable = true;
