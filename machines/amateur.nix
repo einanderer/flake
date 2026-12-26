@@ -117,17 +117,6 @@
   programs.coolercontrol.enable = true;
   services.lact.enable = true;
 
-  home-manager.sharedModules = [
-    {
-      programs.waybar.settings.mainBar.temperature = {
-        hwmon-path-abs = "/sys/devices/pci0000:00/0000:00:18.3/hwmon";
-        input-filename = "temp1_input";
-        warning-threshold = 80;
-        critical-threshold = 90;
-      };
-    }
-  ];
-
   environment.systemPackages = with pkgs; [
     llmfit
     amdgpu_top

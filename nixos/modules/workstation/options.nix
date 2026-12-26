@@ -24,12 +24,6 @@ in
       description = "Offload Nix builds to the build machine (`amateur`) over ssh";
     };
 
-    waybar.wiredInterface = mkOption {
-      type = types.str;
-      default = "enp*";
-      description = "Interface name or wildcard for wired interface";
-    };
-
     ytdlVideoCodec = mkOption {
       type = types.str;
       default = "av01";

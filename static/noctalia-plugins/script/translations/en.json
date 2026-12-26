@@ -1,0 +1,12 @@
+{
+  "settings": {
+    "command": {
+      "label": "Command",
+      "description": "Prints one JSON object ({ text, tooltip, class }) per line for as long as it runs."
+    },
+    "glyph": {
+      "label": "Glyph",
+      "description": "Icon name shown before the text; empty for none."
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# Bar widget for the status lines of a long-running command, like waybar's
+# custom module: one JSON object ({ text, tooltip, class }) per line.
+
+id = "anderer/script"
+name = "Script"
+version = "1.0.0"
+plugin_api = 43
+author = "anderer"
+license = "MIT"
+dependencies = []
+tags = ["utility"]
+icon = "terminal-2"
+description = "Shows the status lines a command prints as JSON."
+
+[[widget]]
+id = "status"
+entry = "status.luau"
+
+  [[widget.setting]]
+  key = "command"
+  type = "string"
+  label_key = "settings.command.label"
+  description_key = "settings.command.description"
+  default = ""
+
+  [[widget.setting]]
+  key = "glyph"
+  type = "string"
+  label_key = "settings.glyph.label"
+  description_key = "settings.glyph.description"
+  default = ""

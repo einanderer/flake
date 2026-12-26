@@ -50,12 +50,6 @@ in
       };
     };
 
-    security = {
-      pam.services = {
-        swaylock = { };
-      };
-    };
-
     programs.sway = {
       enable = true;
       extraPackages = [ ];

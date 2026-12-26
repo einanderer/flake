@@ -75,27 +75,27 @@
         };
         bars = [ ];
         keybindings = lib.mkOptionDefault {
-          "Mod4+Shift+e" = "exec wleave";
-          "Mod4+d" = "exec fuzzel";
+          "Mod4+Shift+e" = "exec noctalia msg panel-toggle session";
+          "Mod4+d" = "exec noctalia msg panel-toggle launcher";
           "Mod4+Shift+d" = "exec ${lib.getExe pkgs.emoji-picker}";
           "Mod4+p" = "exec ${lib.getExe pkgs.tessen}";
-          "Mod4+Shift+a" = "exec ${pkgs.fnott}/bin/fnottctl actions";
-          "Mod4+Shift+s" = "exec ${pkgs.fnott}/bin/fnottctl dismiss";
+          "Mod4+Shift+a" = "exec noctalia msg notification-invoke-latest";
+          "Mod4+Shift+s" = "exec noctalia msg notification-clear-active";
           "Mod4+Ctrl+s" = "exec ${lib.getExe pkgs.grim} -g \"$(${lib.getExe pkgs.slurp} -d)\" - | wl-copy";
-          "Mod4+Ctrl+l" = "exec loginctl lock-session";
+          "Mod4+Ctrl+l" = "exec noctalia msg session lock";
           "Mod4+Ctrl+Left" = "move workspace to output left";
           "Mod4+Ctrl+Right" = "move workspace to output right";
           "Mod4+Ctrl+Up" = "move workspace to output up";
           "Mod4+Ctrl+Down" = "move workspace to output down";
-          "XF86MonBrightnessDown" = "exec swayosd-client --brightness lower";
-          "XF86MonBrightnessUp" = "exec swayosd-client --brightness raise";
-          "XF86AudioMute" = "exec swayosd-client --output-volume mute-toggle";
-          "XF86AudioLowerVolume" = "exec swayosd-client --output-volume lower";
-          "XF86AudioRaiseVolume" = "exec swayosd-client --output-volume raise";
-          "Mod4+XF86AudioMute" = "exec swayosd-client --input-volume mute-toggle";
-          "XF86AudioMicMute" = "exec swayosd-client --input-volume mute-toggle";
-          "Mod4+XF86AudioLowerVolume" = "exec swayosd-client --input-volume lower";
-          "Mod4+XF86AudioRaiseVolume" = "exec swayosd-client --input-volume raise";
+          "XF86MonBrightnessDown" = "exec noctalia msg brightness-down";
+          "XF86MonBrightnessUp" = "exec noctalia msg brightness-up";
+          "XF86AudioMute" = "exec noctalia msg volume-mute";
+          "XF86AudioLowerVolume" = "exec noctalia msg volume-down";
+          "XF86AudioRaiseVolume" = "exec noctalia msg volume-up";
+          "Mod4+XF86AudioMute" = "exec noctalia msg mic-mute";
+          "XF86AudioMicMute" = "exec noctalia msg mic-mute";
+          "Mod4+XF86AudioLowerVolume" = "exec noctalia msg mic-volume-down";
+          "Mod4+XF86AudioRaiseVolume" = "exec noctalia msg mic-volume-up";
           "--whole-window --border --no-repeat BTN_SIDE" = "exec mumble rpc starttalking";
           "--whole-window --border --no-repeat --release BTN_SIDE" = "exec mumble rpc stoptalking";
         };
@@ -122,38 +122,6 @@
         workspaceAutoBackAndForth = true;
       };
       wrapperFeatures.gtk = true;
-    };
-
-    services.swayosd = {
-      enable = true;
-    };
-
-    # swayosd and wpaperd run in the sway session only; other sessions bring
-    # their own OSD and wallpaper.
-    systemd.user.services.swayosd = {
-      Unit.PartOf = [
-        "wayland-session@sway.target"
-        "sway-session.target"
-      ];
-      Install.WantedBy = lib.mkForce [
-        "wayland-session@sway.target"
-        "sway-session.target"
-      ];
-    };
-
-    systemd.user.services.wpaperd.Install.WantedBy = lib.mkForce [
-      "wayland-session@sway.target"
-      "sway-session.target"
-    ];
-
-    services.wpaperd = {
-      enable = true;
-      settings = {
-        default = {
-          duration = "5m";
-        };
-        any.path = ../../static/wallpapers;
-      };
     };
   };
 }
