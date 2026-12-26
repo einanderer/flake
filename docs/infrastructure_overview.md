@@ -37,7 +37,7 @@ machines/     Host-specific NixOS configurations (one file per host, all built i
 nixos/        Shared NixOS module tree, exposed as nixosModules.all (see below)
 home/         Home Manager config: anderer.nix (entry) + per-topic modules/ + nixvim/ (LSP/editor setup)
 pkgs/         Custom packages; pkgs/by-name/* auto-collected into packages.*
-static/       Non-Nix source trees and assets (whisper-mcp source, wallpapers, patches, ...)
+static/       Non-Nix source trees and assets (whisper-mcp source, Noctalia plugin, wallpapers, patches, ...)
 scripts/      Local dev helpers (git-ignored; machine-local only)
 secrets/      Per-host SOPS files (secrets.yaml is the shared/global one)
 archived/     Retired modules preserved for reference (server monitoring stack, spotify-unfree)
@@ -64,7 +64,7 @@ Machines select from this tree via options under `anderer.*` (e.g. `anderer.prof
 | :--- | :--- |
 | `emoji-picker` | Wayland emoji picker: fuzzel selection, typed via `wtype`, falls back to `wl-copy`. Emoji data is fetched at build time from emojilib v4.0.2. Bound to `Mod4+Shift+d` in `home/modules/sway.nix`. |
 | `nh-admin-gate` | Elevation gate for `nh` mutations started by the MCP server; target of the one `NOPASSWD` sudo rule. See [mcp-self-admin.md](./mcp-self-admin.md). |
-| `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the waybar module `custom/nixos-channel`. See [ai.md](./ai.md). |
+| `nixos-channel` | Bash script that compares the locked nixpkgs revision with the head of its channel on `prometheus.nixos.org` and reports the lag and the channel's Hydra status; feeds the `nixos_channel` widget of the Noctalia bar. See [ai.md](./ai.md). |
 | `self-admin-mcp` | MCP stdio server for NixOS self-administration through `nh`. See [mcp-self-admin.md](./mcp-self-admin.md). |
 | `strata-bin` | Upstream's released Strata engines for Radeon RX 6000 cards and `strata-server`, their OpenAI-compatible server; behind the `strata-*` units. See [ai.md](./ai.md). |
 | `strata-idle-proxy` | Reverse proxy in front of the Strata servers: starts the unit of the model a request names, stops it after 300 s idle to free GPU VRAM. Listens on 127.0.0.1:8095. Configured in `nixos/modules/workstation/ai.nix`. |
@@ -85,7 +85,10 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
     - Monospace: `CommitMono`
     - Sans-Serif: `Inter`
     - Serif: `Noto Serif`
-- **Desktop sessions:** greetd with tuigreet lists the sessions (F3). Every workstation has sway (through UWSM) with waybar, fnott, swayosd, wpaperd and swaylock. Hosts that set `anderer.os.workstation.niri` (`trolllollo`) also have niri with the noctalia shell (`home/modules/niri.nix`). Each of those services starts in its own session only; shikane, fuzzel and wleave are shared.
+- **Desktop session:** greetd with tuigreet starts sway (through UWSM). Noctalia is the shell of the session (`home/modules/noctalia.nix`): bar, launcher, notifications, OSD, wallpaper, lock screen, idle, session menu and polkit agent. shikane arranges the outputs; fuzzel is the menu for tessen, the emoji picker and the screencast chooser.
+- **Noctalia settings:** the flake sets defaults. Changes made in Noctalia's settings window are stored in `~/.local/state/noctalia/settings.toml` and win over them.
+- **Bar status widgets:** the local plugin `static/noctalia-plugins/script` shows the status lines a command prints as JSON (`{ text, tooltip, class }`, one object per line). It carries `nixos-channel`, the failed systemd units and the sway mode.
+- **File manager:** Luciole, also the file dialog of the sway session (FileChooser portal).
 - **Terminal:** `tmux` (configured), `btop`/`bottom` (monitoring), `eza` (ls replacement).
 - **Editor:** [nixvim](https://github.com/nix-community/nixvim) (built as `packages.nvim` with the shared `home/nixvim/` module set).
 
@@ -93,7 +96,7 @@ Workstations share common profiles and aesthetic settings via Home Manager and S
 - **Secrets Management:** Managed via `sops-nix`.
 - **Package Management:** Nix Flakes.
 - **Versioning:** system version suffix encodes nixpkgs rev + this repo's git rev (see `core.nix`, `system.nixos.*`).
-- **Update visibility:** `nixos-channel` (custom package) shows in waybar (`custom/nixos-channel`) how far the locked nixpkgs is behind its channel.
+- **Update visibility:** `nixos-channel` (custom package) shows in the Noctalia bar how far the locked nixpkgs is behind its channel.
 - **Local names:** workstations announce themselves through Avahi and resolve `.local` names through nss-mdns (IPv4).
 
 ## 🏗️ CI & Development Workflow

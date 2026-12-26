@@ -53,13 +53,13 @@ One hand-rolled MCP stdio server is packaged (`self-admin-mcp`, build rule in `p
 
 ## NixOS Channel Monitor
 
-`nixos-channel` (custom package, `pkgs/by-name/nixos-channel.nix`) compares the nixpkgs revision this flake is locked to with the head of its channel, as reported by the NixOS prometheus API (`prometheus.nixos.org`). The waybar module `custom/nixos-channel` (`home/modules/waybar.nix`) passes channel, revision and commit date from `flake.lock` and runs the script for as long as waybar runs: it polls every 30 minutes, and every minute while the API is unreachable.
+`nixos-channel` (custom package, `pkgs/by-name/nixos-channel.nix`) compares the nixpkgs revision this flake is locked to with the head of its channel, as reported by the NixOS prometheus API (`prometheus.nixos.org`). The Noctalia bar widget `nixos_channel` (`home/modules/noctalia.nix`) passes channel, revision and commit date from `flake.lock` and runs the script for as long as the bar runs: it polls every 30 minutes, and every minute while the API is unreachable.
 
 | Bar | Class | Meaning |
 | :--- | :--- | :--- |
-| `✓` | `ok` (green) | The system is on the channel head. |
+| `✓` | `ok` (default colour) | The system is on the channel head. |
 | `↑ 3d` | `behind` (default colour) | The channel head is newer; the locked commit is up to 7 days older than the last channel update. |
-| `↑ 12d` | `stale` (yellow) | The same, more than 7 days. |
-| `?` | `offline` | No channel data. |
+| `↑ 12d` | `stale` (highlighted) | The same, more than 7 days. |
+| `?` | `offline` (dimmed) | No channel data. |
 
 A trailing `!` means the channel's Hydra job is failing, so the channel is not advancing. The tooltip shows both revisions, the commit date of the locked nixpkgs and the age of the last channel update.
