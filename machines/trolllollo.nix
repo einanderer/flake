@@ -53,6 +53,7 @@
       endpoint = "tentacle.tagesthe.men:52342";
       peerPublicKey = "wc70z49Afc94vFGvSQUioZbslgBHtFLWxckl9RMzuwc=";
       presharedKeyFile = config.sops.secrets.ttvpn-psk.path;
+      fullTunnel = true;
       allowedIPs = [
         "10.111.101.0/24"
         "192.168.100.0/24"
