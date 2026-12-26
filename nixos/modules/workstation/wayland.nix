@@ -27,7 +27,10 @@ in
     };
 
     xdg.portal = {
+      # Luciole is the file manager and, in the sway session, the file dialog.
+      extraPortals = [ pkgs.luciole ];
       config = {
+        sway."org.freedesktop.impl.portal.FileChooser" = "luciole";
         preferred = {
           default = [
             "gnome"

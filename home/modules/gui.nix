@@ -142,6 +142,7 @@ in
       enable = true;
       defaultApplications = {
         "application/pdf" = "org.pwmt.zathura.desktop";
+        "inode/directory" = "dev.noctalia.luciole.desktop";
       };
     };
 
