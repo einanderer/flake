@@ -44,7 +44,6 @@ in
       qt.enable = true;
       gtk.enable = true;
       gnome.enable = true;
-      kde.enable = true;
       font-packages.enable = true;
       fontconfig.enable = true;
     };

@@ -127,8 +127,6 @@
     openscad-unstable
     element-desktop
     legcord
-    kdePackages.qtsvg
-    kdePackages.dolphin
   ];
 
   anderer.hardware.cpu.amd = true;
