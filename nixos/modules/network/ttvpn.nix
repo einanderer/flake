@@ -138,9 +138,6 @@ in
           (lib.mkIf (cfg.hub != null) {
             ListenPort = cfg.hub.listenPort;
           })
-          (lib.mkIf (cfg.client != null) {
-            RouteTable = "main";
-          })
         ];
         wireguardPeers =
           if cfg.hub != null then
@@ -171,10 +168,14 @@ in
           IPv4Forwarding = true;
           IPv6Forwarding = true;
         };
-        routes = lib.optionals (cfg.hub != null) [
-          { Destination = "10.0.0.0/24"; } # muss noch schoen gemacht werden
-          { Destination = "10.111.101.0/24"; }
-        ];
+        routes =
+          if cfg.hub != null then
+            [
+              { Destination = "10.0.0.0/24"; } # muss noch schoen gemacht werden
+              { Destination = "10.111.101.0/24"; }
+            ]
+          else
+            map (Destination: { inherit Destination; }) cfg.client.allowedIPs;
       };
 
     };
