@@ -27,6 +27,8 @@ The infrastructure uses a private WireGuard network managed by `tentacle`.
     - `WSL2-spare`
     - `trolllollo`
     - `iPhone12`
+- **Split tunnel by default:** a client routes only the VPN and home prefixes through `tentacle`.
+- **Full tunnel on demand:** clients that set `anderer.network.ttvpn.client.fullTunnel` (`trolllollo`) switch with `ttvpn-full on|off|status`, without a password. On, all IPv4 and IPv6 traffic and DNS go through `tentacle`, the local network stays reachable, and nothing leaves the host while the tunnel is down. It is off after boot.
 
 ## 📂 Repository Layout
 
